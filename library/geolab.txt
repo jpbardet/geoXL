@@ -2,8 +2,8 @@
 # One name per line, exactly as in library/geoXL.txt. Functions they call are added automatically.
 # Raise the version whenever this list changes or a listed function (or one it calls) changes;
 # the build refuses to overwrite a published geolabXL snapshot with different content.
-version: 0.17
-date: 2026-11-16
+version: 0.18
+date: 2026-11-23
 
 # Water content, specific gravity and water properties
 water_content
@@ -98,7 +98,6 @@ stress_Mohrcircle
 stress_Mohr_failure
 direct_shear_area
 direct_shear_results
-triaxial_cd_chain
 triaxial_consolidation
 triaxial_drained
 compression_stiffness
@@ -113,7 +112,6 @@ uncertainty_budget
 monte_carlo
 model_water_content
 model_specimen
-model_phi
 
 # Utilities
 interpolate

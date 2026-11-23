@@ -960,129 +960,49 @@ ft_: Optional units flag: omit for B0 = 0.6 m; any value for B0 = 2 ft
 returns: Labelled table: total, volumetric and deviatoric settlement, α, λ, Ec, Ed.
 notes: Supplying ft_ (even FALSE) selects B0 = 2; omitting it selects B0 = 0.6.
 
-[lateralpile_Broms_cohesionless_design]
-load: Lateral load applied to the pile head (kN)
-load_height: Height of the load above the ground surface, e (m); 0 for a load at the ground
-friction_angle: Friction angle of the sand φ (degrees)
-unit_weight: Unit weight of the sand γ (kN/m³); use the submerged unit weight γ' below the water table
-diameter: Pile diameter or width B (m)
-returns: Column {required embedment D; depth of maximum moment f; Mmax} of a short free-head pile.
-notes: Sand: soil resistance 3·γ·B·Kp·z, with Kp = Rankine_Kp(friction_angle).
-notes: Solves the cubic moment equilibrium internally (Newton, 30 steps): no Goal Seek. Replaces lateralpile_Broms_cohesionless, which took D and returned the load.
+[lateralpile_capacity]
+embedded_length: Embedded length of the pile L (m); a single value or, for lateralpile_capacity, a column of lengths
+load_height: Height of the lateral load above the ground e (m), used as entered for free and fixed heads; 0 for a load (or cap) at the ground
+diameter: Pile diameter or width b (m)
+yield_moment: Yield (plastic) moment of the pile section My (kN·m), optional; omitted or 0: the pile never yields (no long or intermediate pile)
+head_condition: "free" (default) or "fixed" (head restrained against rotation), optional
+undrained_strength: Undrained shear strength su (kPa) for clay; leave blank (or 0) for sand
+friction_angle: Friction angle φ (degrees) for sand
+unit_weight: Unit weight γ (kN/m³) for sand; use the submerged unit weight γ' below the water table
+returns: For one L, a column {Pult; short; intermediate; long; mechanism; head moment; rotation or hinge depth; Mmax; depth of Mmax} ("-" where a mechanism does not apply). For a column of L, one row per L: {Pult, short, intermediate, long} for a Pult–length chart.
+notes: Broms: the soil pressure is ±pu, reversed below the rotation point, in clay and in sand (no concentrated force at the toe). Clay: pu = 9·su·b below 1.5b; sand: pu = 3·γ·b·Kp·z. Force and moment equilibrium give each mechanism; Pult is the smallest.
+notes: Short pile: no hinge (fixed head: the pile translates). Intermediate (fixed head only): hinge at the cap. Long: hinge at depth where the shear is zero and M = My (fixed head: 2My, two hinges).
+notes: Design (embedded length for a load P): Goal Seek on the Pult cell, by changing L.
 
-[lateralpile_Broms_cohesionless_short]
-embedment: Embedded length of the pile L (m); a single value or a column of lengths
-load_height: Height of the load above the ground surface, e (m); 0 for a load at the ground
-friction_angle: Friction angle of the sand φ (degrees)
-unit_weight: Unit weight of the sand γ (kN/m³); use the submerged unit weight γ' below the water table
-diameter: Pile diameter or width B (m)
-fixed_head: TRUE for a fixed (restrained) head; omit or FALSE for a free head
-returns: Ultimate lateral load Pult (kN) of a short (rigid) pile, one value per embedment.
-notes: Sand: soil resistance 3·γ·B·Kp·z, with Kp = Rankine_Kp(friction_angle).
-notes: Soil failure, the pile does not yield.
+[lateralpile_reaction]
+embedded_length: Embedded length of the pile L (m); a single value or, for lateralpile_capacity, a column of lengths
+load_height: Height of the lateral load above the ground e (m), used as entered for free and fixed heads; 0 for a load (or cap) at the ground
+diameter: Pile diameter or width b (m)
+yield_moment: Yield (plastic) moment of the pile section My (kN·m), optional; omitted or 0: the pile never yields (no long or intermediate pile)
+head_condition: "free" (default) or "fixed" (head restrained against rotation), optional
+undrained_strength: Undrained shear strength su (kPa) for clay; leave blank (or 0) for sand
+friction_angle: Friction angle φ (degrees) for sand
+unit_weight: Unit weight γ (kN/m³) for sand; use the submerged unit weight γ' below the water table
+returns: Two columns {depth, pressure} (force per unit pile length) at failure for the governing mechanism: +pu down to the rotation point, −pu below; ends at the hinge of a long pile. Starts at −load_height when the load is above the ground.
+notes: Calls lateralpile_capacity and lateralpile_soil_resistance. Use it as the reaction argument of lateralpile_profile, or to plot the pressure.
 
-[lateralpile_Broms_cohesionless_intermediate]
-embedment: Embedded length of the pile L (m); a single value or a column of lengths
-yield_moment: Yield (plastic) moment of the pile section My (kN·m)
-friction_angle: Friction angle of the sand φ (degrees)
-unit_weight: Unit weight of the sand γ (kN/m³); use the submerged unit weight γ' below the water table
-diameter: Pile diameter or width B (m)
-returns: Ultimate lateral load Pult (kN) of an intermediate fixed-head pile, one value per embedment; #N/A where undefined.
-notes: Sand: soil resistance 3·γ·B·Kp·z, with Kp = Rankine_Kp(friction_angle).
-notes: Fixed head only: a plastic hinge forms at the cap (moment My) while the soil fails along the pile.
+[lateralpile_profile]
+reaction: Two columns {depth, pressure}, depth increasing downward, the first row at the load: from lateralpile_reaction or typed by hand (repeat a depth where the pressure jumps)
+lateral_load: Lateral load P at the first row (kN)
+head_moment: Moment applied at the head (kN·m), optional, default 0; the head moment row of lateralpile_capacity for a fixed head
+toe_force: Concentrated force at the bottom (kN), optional, default 0 (e.g. Broms' toe force in sand)
+returns: Header + {Depth, Pressure, Shear, Moment}.
+notes: Integrates from the head with shear_moment_profile. Equilibrium is not assumed: the bottom row (V = 0, M = 0) checks it.
 
-[lateralpile_Broms_cohesionless_long]
-yield_moment: Yield (plastic) moment of the pile section My (kN·m)
-load_height: Height of the load above the ground surface, e (m); 0 for a load at the ground
-friction_angle: Friction angle of the sand φ (degrees)
-unit_weight: Unit weight of the sand γ (kN/m³); use the submerged unit weight γ' below the water table
-diameter: Pile diameter or width B (m)
-fixed_head: TRUE for a fixed (restrained) head; omit or FALSE for a free head
-returns: Column {Pult; hinge depth f}.
-notes: Sand: soil resistance 3·γ·B·Kp·z, with Kp = Rankine_Kp(friction_angle).
-notes: Long (flexible) pile: a plastic hinge forms where the shear is zero and the moment reaches My; a fixed head adds a second hinge at the cap. Pult does not depend on the embedment.
-notes: Solves Pult(e + 0.544·√(Pult/(γ·B·Kp))) = My (2My for a fixed head) internally: no Goal Seek.
-
-[lateralpile_Broms_cohesionless_Pult]
-embedment: Embedded length of the pile L (m); a single value or a column of lengths
-yield_moment: Yield (plastic) moment of the pile section My (kN·m)
-load_height: Height of the load above the ground surface, e (m); 0 for a load at the ground
-friction_angle: Friction angle of the sand φ (degrees)
-unit_weight: Unit weight of the sand γ (kN/m³); use the submerged unit weight γ' below the water table
-diameter: Pile diameter or width B (m)
-fixed_head: TRUE for a fixed (restrained) head; omit or FALSE for a free head
-returns: One row per embedment: {short, intermediate, long, governing Pult} (kN). Intermediate is #N/A for a free head.
-notes: Calls _short, _intermediate, _long and min_by_row: the governing Pult is the smallest. One formula fills the four columns of a Pult–length chart.
-
-[lateralpile_Broms_cohesionless_profile]
-load: Lateral load applied to the pile head (kN)
-load_height: Height of the load above the ground surface, e (m); 0 for a load at the ground
-friction_angle: Friction angle of the sand φ (degrees)
-unit_weight: Unit weight of the sand γ (kN/m³); use the submerged unit weight γ' below the water table
-diameter: Pile diameter or width B (m)
-embedment_depth: Embedded length (m), optional; default: Broms design value from lateralpile_Broms_cohesionless_design
-returns: Header + depth, line reaction, shear and moment of a short free-head pile: 101 profile rows for load_height > 0; 51 for 0.
-notes: Replaces lateralpile_cohesionless_reaction_shear_moment: it now takes the load (not the embedment) first.
-notes: Reaction is force per unit pile length (kN/m), including the pile width. Depth is positive above ground and negative below.
-
-[lateralpile_Broms_cohesive_design]
-load: Lateral load applied to the pile head (kN)
-load_height: Height of the load above the ground surface, e (m); 0 for a load at the ground
-undrained_strength: Undrained shear strength of the clay, su or cu (kPa)
-diameter: Pile diameter or width B (m)
-returns: Column {required embedment D; rotation depth; depth of maximum moment; Mmax} of a short free-head pile.
-notes: Clay: soil resistance 9·su·B below 1.5B (no resistance in the top 1.5B).
-notes: Broms short-pile design: the embedment needed to carry the load. Same results as the former lateralpile_Broms_cohesive.
-
-[lateralpile_Broms_cohesive_short]
-embedment: Embedded length of the pile L (m); a single value or a column of lengths
-load_height: Height of the load above the ground surface, e (m); 0 for a load at the ground
-undrained_strength: Undrained shear strength of the clay, su or cu (kPa)
-diameter: Pile diameter or width B (m)
-fixed_head: TRUE for a fixed (restrained) head; omit or FALSE for a free head
-returns: Ultimate lateral load Pult (kN) of a short (rigid) pile, one value per embedment.
-notes: Clay: soil resistance 9·su·B below 1.5B (no resistance in the top 1.5B).
-notes: Soil failure, the pile does not yield. Returns 0 when the embedment is at most 1.5B.
-
-[lateralpile_Broms_cohesive_intermediate]
-embedment: Embedded length of the pile L (m); a single value or a column of lengths
-yield_moment: Yield (plastic) moment of the pile section My (kN·m)
-undrained_strength: Undrained shear strength of the clay, su or cu (kPa)
-diameter: Pile diameter or width B (m)
-returns: Ultimate lateral load Pult (kN) of an intermediate fixed-head pile, one value per embedment; #N/A where undefined.
-notes: Clay: soil resistance 9·su·B below 1.5B (no resistance in the top 1.5B).
-notes: Fixed head only: a plastic hinge forms at the cap (moment My) while the soil fails along the pile.
-
-[lateralpile_Broms_cohesive_long]
-yield_moment: Yield (plastic) moment of the pile section My (kN·m)
-load_height: Height of the load above the ground surface, e (m); 0 for a load at the ground
-undrained_strength: Undrained shear strength of the clay, su or cu (kPa)
-diameter: Pile diameter or width B (m)
-fixed_head: TRUE for a fixed (restrained) head; omit or FALSE for a free head
-returns: Column {Pult; f; hinge depth 1.5B + f}.
-notes: Clay: soil resistance 9·su·B below 1.5B (no resistance in the top 1.5B).
-notes: Long (flexible) pile: a plastic hinge forms where the shear is zero and the moment reaches My; a fixed head adds a second hinge at the cap. Pult does not depend on the embedment.
-
-[lateralpile_Broms_cohesive_Pult]
-embedment: Embedded length of the pile L (m); a single value or a column of lengths
-yield_moment: Yield (plastic) moment of the pile section My (kN·m)
-load_height: Height of the load above the ground surface, e (m); 0 for a load at the ground
-undrained_strength: Undrained shear strength of the clay, su or cu (kPa)
-diameter: Pile diameter or width B (m)
-fixed_head: TRUE for a fixed (restrained) head; omit or FALSE for a free head
-returns: One row per embedment: {short, intermediate, long, governing Pult} (kN). Intermediate is #N/A for a free head.
-notes: Calls _short, _intermediate, _long and min_by_row: the governing Pult is the smallest. One formula fills the four columns of a Pult–length chart.
-
-[lateralpile_Broms_cohesive_profile]
-load: Lateral load applied to the pile head (kN)
-load_height: Height of the load above the ground surface, e (m); 0 for a load at the ground
-undrained_strength: Undrained shear strength of the clay, su or cu (kPa)
-diameter: Pile diameter or width B (m)
-embedment_depth: Embedded length (m), optional; default: Broms design value
-rotation_depth: Depth of the point of rotation (m), optional; default: Broms design value
-returns: Header + 121 profile rows of depth, line reaction, shear and moment of a short free-head pile. Repeated depths represent exact pressure jumps.
-notes: Replaces lateralpile_cohesive_reaction_shear_moment (same results, same argument order).
-notes: Reaction is force per unit pile length (kN/m), including the pile width. Depth is positive above ground and negative below.
+[lateralpile_soil_resistance]
+top_depth: Top of the depth range (m)
+bottom_depth: Bottom of the depth range (m)
+diameter: Pile diameter or width b (m)
+undrained_strength: Undrained shear strength su (kPa) for clay; leave blank (or 0) for sand
+friction_angle: Friction angle φ (degrees) for sand
+unit_weight: Unit weight γ (kN/m³) for sand
+returns: Two columns {depth, pu} from top_depth to bottom_depth (force per unit pile length; 4 rows in clay across 1.5b, 2 rows otherwise).
+notes: Helper of lateralpile_capacity (with pressure_forceMoment) and lateralpile_reaction.
 
 [Rankine_Kp]
 friction_angle: Friction angle φ (degrees)
@@ -1101,19 +1021,27 @@ p: Column of pressures (kPa)
 n: Subdivisions per segment, optional, default 20
 returns: Columns {depth, pressure, shear, moment}, no header.
 
-[pressure_shear_moment]
-d: Column of depths (m)
-p: Column of pressures (kPa)
-n: Subdivisions per segment, optional, default 20
-returns: Header + columns {depth, pressure, shear, moment}.
+[insert_node]
+table: Two columns {depth, pressure}
+zi: Depth where the table is split (m)
+returns: The table with two rows at zi (pressure interpolated), so that a concentrated load can make the shear jump there. Unchanged if zi is at the top or bottom.
 
-[pressure_shear_moment_anchor]
-d: Column of depths (m)
-p: Column of pressures (kPa)
-da: Depth of the anchor (m)
-Ta: Anchor force (kN/m)
-n: Subdivisions per segment, optional, default 20
-returns: Header + columns {depth, pressure, shear, moment} including the anchor force.
+[shear_moment_diagram]
+depth: Column of depths (m), increasing down the table
+pressure: Column of pressures or line loads at those depths
+subdivisions: Subdivisions per segment
+point_loads: Rows {depth, force, moment}, optional
+returns: Columns {depth, pressure, shear, moment}, no header. V = M = 0 at the first row.
+
+[shear_moment_profile]
+depth: Column of depths (m), increasing down the table; repeat a depth where the pressure jumps
+pressure: Column of pressures (kPa, per metre of wall) or line loads (kN/m, for a pile)
+load_depth: Depth(s) of concentrated loads, optional (e.g. an anchor or a strut)
+load_value: Value(s) of the concentrated loads (kN or kN·m), optional
+load_type: "force" or "moment" for each load, optional
+subdivisions: Subdivisions per segment, optional, default 10
+returns: Header + {Depth, Pressure, Shear, Moment}.
+notes: The general tool for sheet-pile walls, retaining walls and piles. Replaces pressure_shear_moment (no loads; pass subdivisions = 20 for the same rows) and pressure_shear_moment_anchor (anchor = one load of type "force").
 
 [SPT_bearing_direct]
 N: SPT blow count N (average below the footing)
@@ -1132,14 +1060,6 @@ plastic_limit: Plastic limit PL (%), optional
 oven_dried_LL_ratio: LL oven-dried / LL not dried, optional (below 0.75 = organic; blank = inorganic)
 returns: Row {group symbol, group name}, e.g. {"SC", "Clayey sand with gravel"}.
 notes: Peat (Pt) is identified visually and is not returned.
-
-[lateralpile_integrate]
-x: Column of coordinates in descending order, including repeated coordinates at pressure jumps
-pressure: Matching column of line reaction (kN/m in SI)
-topShear: Applied shear at the first coordinate (kN in SI)
-subdivisions: Positive integer number of subdivisions per segment
-returns: Four columns without header: depth, reaction, shear, moment.
-notes: Shared helper for the lateral-pile diagram functions. Uses shearMoment and preserves their moment sign convention.
 
 [seepage_eqline]
 x_coordinates: Strictly monotonic x coordinates, one per H column; row or column vector
@@ -1668,21 +1588,6 @@ ruler_span: Length of the ruler in log cycles, default 0.5
 leveling_fraction: Fraction of the range of ruler slopes that marks where the ruler levels off, default 0.2
 returns: Column {Cαε; slope per log cycle; readings on the creep line; t where it starts; d on the line there}.
 
-[consolidation_table]
-loads: Column of load numbers to report
-load_no: Load-number column of the test data table
-t_all: Total-time column of the test data table (min)
-d_all: Dial-reading column of the test data table (cm)
-D_ini: Initial dial reading of each load, same size as loads
-D_fin: Final dial reading of each load, same size as loads
-h_0: Initial specimen height (cm)
-dial_0: Dial reading at the start of the test (cm)
-n_drain: Optional number of drainage faces, default 2
-returns: 19 columns per load: cv, d0, d100, r1, rp, rs for log time, then square-root time, then fitting, then C_alpha_epsilon.
-notes: Each increment is zeroed at its first reading. H_dr is half (n_drain = 2) of the specimen height at mid-primary; C_alpha_epsilon uses the height at the start of the increment.
-notes: A method that fails on a load shows its own Excel error (#N/A, #DIV/0!, #NUM!) in that load's cells only; loads with fewer than 8 readings are left blank.
-notes: Time and dial values stored as text are converted to numbers.
-
 [geolab_version]
 returns: Text with the GeoLabXL version and release date, for example "GeoLabXL 0.1 (2026-11-05)".
 notes: Separate from geoXL's version(), so a workbook can carry both libraries.
@@ -1881,10 +1786,6 @@ penetration: Cone penetrations (mm)
 moisture: Water contents (%)
 d_ref: Reference penetration (mm), default 20
 returns: Column {LL; slope}.
-
-[model_phi]
-x: Column of the measurements of the drained triaxial chain
-returns: Friction angle φ′ (degrees), for error_propagation and monte_carlo.
 
 [model_specimen]
 x: Column {height; diameter; tare; wet; dry; Gs; mass}
@@ -2101,10 +2002,6 @@ specific_gravity: Specific gravity of solids
 water_content: Water content (fraction), optional
 unit_weight_water: Unit weight of water (kN/m³), default 9.81
 returns: Column {γ; γd; e; Sr; γsat}.
-
-[triaxial_cd_chain]
-x: Column of the measurements of a drained triaxial test
-returns: Column of the 4 stiffness then 6 strength results of the test, for model_phi.
 
 [triaxial_consolidation]
 initial_height: Initial height of the specimen (cm)

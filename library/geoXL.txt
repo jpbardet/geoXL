@@ -1,4 +1,4 @@
-// GeoEXCEL version 0.42 — complete consolidated named-LAMBDA library (documented)
+// GeoEXCEL version 0.43 — complete consolidated named-LAMBDA library (documented)
 // Module name: GeoEXCEL
 // Paste this entire file into the GeoEXCEL module in Excel Labs.
 // Local names use underscores. Worksheet example: =GeoEXCEL.water_pressure(3, 2)
@@ -102,9 +102,18 @@
 //                    (cohesionless): _design, _short, _intermediate, _long, _Pult and _profile. Removed lateralpile_Broms_cohesive,
 //                    lateralpile_Broms_cohesionless and the two _reaction_shear_moment functions (now _design and _profile);
 //                    the sand design takes the load and returns the embedment (no Goal Seek). Added Rankine_Kp and min_by_row.
+// 0.43 (2026-11-23): Broms lateral piles in three functions for clay and sand: lateralpile_capacity (all mechanisms, Pult first;
+//                    a column of L for the Pult-L chart), lateralpile_reaction (pressure +pu/-pu, reversed below the rotation point)
+//                    and lateralpile_profile (integrates any pressure from the head); helper lateralpile_soil_resistance. Design
+//                    by Goal Seek on Pult. Shear and moment of any pressure with concentrated loads: shear_moment_profile
+//                    (with shear_moment_diagram and insert_node). Removed the twelve lateralpile_Broms_* functions,
+//                    lateralpile_integrate, pressure_shear_moment and pressure_shear_moment_anchor (use shear_moment_profile).
+//                    Updater fixes (the library could not be installed since 0.28): removed triaxial_cd_chain and model_phi (they
+//                    read the sheet Triaxial directly) and consolidation_table (it called consolidation_log_time with former
+//                    arguments); local names r and c renamed in loading_branch, curve_stiffness and consolidation_chord.
 
 /** Library version and release date, as text. Use =GeoEXCEL.version() to check which version is installed. */
-version = LAMBDA("GeoEXCEL 0.42 (2026-11-18)");
+version = LAMBDA("GeoEXCEL 0.43 (2026-11-23)");
 
 /** q_ult (kPa) for vertical loads: (author, phi, coh, q, gam, B, [L], [D], [eB], [eL], [use], [out]). Omitted/0 = off. use: "sdi" default, "s" = no depth factors. out 1 = table, 2 = 3 terms. Inclined loads: bearing_capacity_inclined. */
 bearing_capacity = LAMBDA(author,phi,coh,q,gam,B,[L],[D],[eB],[eL],[use],[out],LET(L_,IF(ISOMITTED(L),0,L),D_,IF(ISOMITTED(D),0,D),eB_,IF(ISOMITTED(eB),0,eB),eL_,IF(ISOMITTED(eL),0,eL),u,IF(ISOMITTED(use),"sdi",IF(use=0,"sdi",LOWER(use))),o,IF(ISOMITTED(out),0,out),g,bearing_effective(B,L_,eB_,eL_),Bp,INDEX(g,1),BL,INDEX(g,4),one,{1;1;1},N,bearing_factors(phi,author),s,IF(ISNUMBER(SEARCH("s",u)),bearing_shapeFactors(BL,phi,author),one),d,IF(ISNUMBER(SEARCH("d",u)),bearing_depthFactors(D_/B,phi,author),one),ld,VSTACK(coh,q,gam*Bp/2),t,N*s*d*ld,SWITCH(o,0,SUM(t),2,t,VSTACK(HSTACK("term","N","s","d","load","q_i"),HSTACK({"c";"q";"γ"},N,s,d,ld,t),HSTACK("q_ult","","","","",SUM(t))))));
@@ -537,7 +546,7 @@ intersection_polygon_ray = LAMBDA(polygon, pt, t,
     ));
 
 /** Rows of the table on the loading branch: each reading goes further, in the main direction of the controlling column, than all the readings before it (unloading and reloading removed). */
-loading_branch = LAMBDA(table,[column],LET(c,IF(ISOMITTED(column),1,column),x,CHOOSECOLS(table,c),u,x*main_direction(x),reached,SCAN(-1E+99,u,LAMBDA(a,v,MAX(a,v))),before,VSTACK(-1E+99,DROP(reached,-1)),FILTER(table,u>before)));
+loading_branch = LAMBDA(table,[column],LET(col,IF(ISOMITTED(column),1,column),x,CHOOSECOLS(table,col),u,x*main_direction(x),reached,SCAN(-1E+99,u,LAMBDA(a,v,MAX(a,v))),before,VSTACK(-1E+99,DROP(reached,-1)),FILTER(table,u>before)));
 
 /** Slope of the straight line fitted to the readings row-half_width to row+half_width. */
 local_slope = LAMBDA(y,x,row,half_width,LET(a,MAX(1,row-half_width),b,MIN(ROWS(x),row+half_width),k,SEQUENCE(b-a+1,1,a),SLOPE(CHOOSEROWS(y,k),CHOOSEROWS(x,k))));
@@ -767,7 +776,7 @@ spacing_weights = LAMBDA(x,y,LET(xx,TOCOL(x),yy,TOCOL(y),seg,SQRT(((DROP(xx,1)-D
 weighted_slope = LAMBDA(y,x,weights,LET(yy,TOCOL(y),xx,TOCOL(x),w,TOCOL(weights),x_m,SUM(w*xx)/SUM(w),y_m,SUM(w*yy)/SUM(w),b,SUM(w*(xx-x_m)*(yy-y_m))/SUM(w*(xx-x_m)^2),VSTACK(b,y_m-b*x_m)));
 
 /** Stiffness of a loading curve (the tangent can only decrease): {initial slope = steepest weighted line over a rise of 25% of the peak, starting below half peak; x where it crosses y = 0 (end of seating); secant slope at half the peak from that x; x increment to half the peak}. #N/A if no window has 2 readings or the secant is steeper than the initial slope. */
-curve_stiffness = LAMBDA(y,x,[fraction],LET(f,IF(ISOMITTED(fraction),0.25,fraction),pk,peak(y,x),y_p,INDEX(pk,1),top,ABS(y_p),d,main_direction(x),xx,TOCOL(x)*d,yy,TOCOL(y)*SIGN(y_p),k_p,XMATCH(MAX(yy),yy),rx,TAKE(xx,k_p),ry,TAKE(yy,k_p),w,spacing_weights(rx,ry),r,SEQUENCE(k_p),window,LAMBDA(i,(r>=i)*(ry<=INDEX(ry,i)+f*top)),line,LAMBDA(i,LET(in,window(i),weighted_slope(FILTER(ry,in),FILTER(rx,in),FILTER(w,in)))),slopes,MAP(r,LAMBDA(i,IF(OR(INDEX(ry,i)>top/2,SUM(window(i))<2),-1E+99,INDEX(line(i),1)))),i_0,XMATCH(MAX(slopes),slopes),ls,line(i_0),b,INDEX(ls,1),x_0,MAX(-INDEX(ls,2)/b,INDEX(rx,1)),x_50,first_crossing(top/2,ry,rx),e_50,(top/2)/(x_50-x_0),IF(OR(MAX(slopes)<0,e_50>b),VSTACK(NA(),NA(),NA(),NA()),VSTACK(b,x_0*d,e_50,(x_50-x_0)*d))));
+curve_stiffness = LAMBDA(y,x,[fraction],LET(f,IF(ISOMITTED(fraction),0.25,fraction),pk,peak(y,x),y_p,INDEX(pk,1),top,ABS(y_p),d,main_direction(x),xx,TOCOL(x)*d,yy,TOCOL(y)*SIGN(y_p),k_p,XMATCH(MAX(yy),yy),rx,TAKE(xx,k_p),ry,TAKE(yy,k_p),w,spacing_weights(rx,ry),idx,SEQUENCE(k_p),window,LAMBDA(i,(idx>=i)*(ry<=INDEX(ry,i)+f*top)),line,LAMBDA(i,LET(in,window(i),weighted_slope(FILTER(ry,in),FILTER(rx,in),FILTER(w,in)))),slopes,MAP(idx,LAMBDA(i,IF(OR(INDEX(ry,i)>top/2,SUM(window(i))<2),-1E+99,INDEX(line(i),1)))),i_0,XMATCH(MAX(slopes),slopes),ls,line(i_0),b,INDEX(ls,1),x_0,MAX(-INDEX(ls,2)/b,INDEX(rx,1)),x_50,first_crossing(top/2,ry,rx),e_50,(top/2)/(x_50-x_0),IF(OR(MAX(slopes)<0,e_50>b),VSTACK(NA(),NA(),NA(),NA()),VSTACK(b,x_0*d,e_50,(x_50-x_0)*d))));
 
 /** Residual value: mean of y over the last fraction (10% by default) of the range of x, and the x where that part starts: {residual; x at its start}. */
 residual = LAMBDA(y,x,[fraction],LET(f,IF(ISOMITTED(fraction),0.1,fraction),xx,TOCOL(x),yy,TOCOL(y),u,xx*main_direction(xx),start,MAX(u)-f*(MAX(u)-MIN(u)),VSTACK(AVERAGE(FILTER(yy,u>=start)),XLOOKUP(TRUE,u>=start,xx))));
@@ -1157,126 +1166,70 @@ intersection_spiral_segment = LAMBDA(AB_, pt, rValue, phi, [x_], [iter_],
         IF(iter>niter, pt+HSTACK(xn, yn), intersection_spiral_segment(AB_, pt, rValue, phi, xn, iter+1))
     ));
 
-/** Broms SHORT free-head pile in sand, DESIGN: returns {embedment; depth of Mmax f; Mmax} for a lateral load. */
-lateralpile_Broms_cohesionless_design = LAMBDA(load, load_height, friction_angle, unit_weight, diameter,
-    LET(
-        k, unit_weight*diameter*Rankine_Kp(friction_angle),
-        ratio, 2*load/k,
-        embed, REDUCE(SQRT(ratio)+load_height,SEQUENCE(30),LAMBDA(x,i,x-(x^3-ratio*(load_height+x))/(3*x^2-ratio))),
-        f, SQRT(2*load/(3*k)),
-        VSTACK(embed,f,load*(load_height+2*f/3))
-    ));
+/** Broms lateral pile: ultimate load and mechanism for an embedded length L (a column of L gives one row per L: Pult, short, intermediate, long). Soil pressure ±pu, reversed below the rotation point; clay: undrained_strength > 0; sand: friction_angle, unit_weight. One L: {Pult; short; intermediate; long; mechanism; head moment; rotation or hinge depth; Mmax; depth of Mmax}. */
+lateralpile_capacity = LAMBDA(embedded_length, load_height, diameter, [yield_moment], [head_condition], [undrained_strength], [friction_angle], [unit_weight],
+LET(L, embedded_length, e, load_height, b, diameter,
+ My, IF(ISOMITTED(yield_moment), 0, IF(ISNUMBER(yield_moment), yield_moment, 0)),
+ fixed, IF(ISOMITTED(head_condition), FALSE, IF(ISTEXT(head_condition), LOWER(head_condition) = "fixed", FALSE)),
+ resultant, LAMBDA(top, bottom, LET(soil, lateralpile_soil_resistance(top, bottom, b, undrained_strength, friction_angle, unit_weight),
+  pressure_forceMoment(INDEX(soil, , 1), INDEX(soil, , 2), -e))),
+ force_on, LAMBDA(top, bottom, INDEX(resultant(top, bottom), 1)),
+ moment_on, LAMBDA(top, bottom, INDEX(resultant(top, bottom), 2)),
+ bisect, LAMBDA(g, low, high, SUM(REDUCE(HSTACK(low, high), SEQUENCE(80), LAMBDA(acc, i, LET(middle, SUM(acc) / 2, IF(g(middle) > 0, HSTACK(INDEX(acc, 1), middle), HSTACK(middle, INDEX(acc, 2))))))) / 2),
+ one, LAMBDA(x, LET(
+  rotation, LAMBDA(target, bisect(LAMBDA(z, moment_on(0, z) - moment_on(z, x) - target), 0, x)),
+  reversed, LAMBDA(z, force_on(0, z) - force_on(z, x)),
+  short_depth, IF(fixed, "-", rotation(0)),
+  short, IF(fixed, force_on(0, x), reversed(short_depth)),
+  has_int, AND(fixed, My > 0, moment_on(0, x) > My),
+  int_depth, IF(has_int, rotation(My), "-"),
+  intermediate, IF(has_int, reversed(int_depth), "-"),
+  target, IF(fixed, 2 * My, My),
+  far, REDUCE(b, SEQUENCE(60), LAMBDA(top, i, IF(moment_on(0, top) < target, 2 * top, top))),
+  hinge, IF(My > 0, bisect(LAMBDA(z, moment_on(0, z) - target), 0, far), "-"),
+  long, IF(My > 0, force_on(0, hinge), "-"),
+  Pult, MIN(short, IF(has_int, intermediate, short), IF(My > 0, long, short)),
+  kind, IF(Pult = short, 1, IF(AND(has_int, Pult = intermediate), 2, 3)),
+  head, CHOOSE(kind, IF(fixed, -moment_on(0, x), 0), -My, IF(fixed, -My, 0)),
+  zero_shear, IF(kind = 3, hinge, IF(force_on(0, x) <= Pult, x, bisect(LAMBDA(z, force_on(0, z) - Pult), 0, x))),
+  VSTACK(Pult, short, intermediate, long,
+   CHOOSE(kind, "short pile (no hinge)", "intermediate pile (hinge at the cap)", IF(fixed, "long pile (two hinges)", "long pile (one hinge)")),
+   head, CHOOSE(kind, short_depth, int_depth, hinge), head + moment_on(0, zero_shear), zero_shear))),
+ IF(ROWS(L) > 1, DROP(REDUCE(0, L, LAMBDA(acc, x, VSTACK(acc, TOROW(TAKE(one(x), 4))))), 1), one(L))));
 
-/** Broms SHORT pile in sand, CAPACITY: Pult for an embedment (may be a column). */
-lateralpile_Broms_cohesionless_short = LAMBDA(embedment, load_height, friction_angle, unit_weight, diameter, [fixed_head],
-    LET(
-        k, unit_weight*diameter*Rankine_Kp(friction_angle),
-        fixed, IF(ISOMITTED(fixed_head),FALSE,fixed_head),
-        IF(fixed,1.5*k*embedment^2,k*embedment^3/(2*(load_height+embedment)))
-    ));
+/** Broms soil pressure at failure {depth, pressure} for the governing mechanism of lateralpile_capacity (same arguments): +pu down to the rotation point, -pu below; ends at the hinge of a long pile. Starts at -load_height when the load is above the ground. */
+lateralpile_reaction = LAMBDA(embedded_length, load_height, diameter, [yield_moment], [head_condition], [undrained_strength], [friction_angle], [unit_weight],
+LET(L, embedded_length, e, load_height, b, diameter,
+ capacity, lateralpile_capacity(L, e, b, yield_moment, head_condition, undrained_strength, friction_angle, unit_weight),
+ kind, LEFT(INDEX(capacity, 5), 1), depth, INDEX(capacity, 7), zv, INDEX(capacity, 9),
+ bottom, IF(kind = "l", depth, L),
+ zr, IF(AND(kind <> "l", ISNUMBER(depth)), depth, bottom),
+ soil, LAMBDA(top, low, lateralpile_soil_resistance(top, low, b, undrained_strength, friction_angle, unit_weight)),
+ down, soil(0, zv),
+ to_rotation, IF(zr > zv, VSTACK(down, DROP(soil(zv, zr), 1)), down),
+ table, IF(zr < bottom, VSTACK(to_rotation, soil(zr, bottom) * {1, -1}), to_rotation),
+ IF(e = 0, table, VSTACK(HSTACK(-e, 0), table))));
 
-/** Broms INTERMEDIATE fixed-head pile in sand (plastic hinge at the cap): Pult = yield_moment/embedment + 0.5 gamma B Kp embedment^2 (may be a column; #N/A if embedment <= 0). */
-lateralpile_Broms_cohesionless_intermediate = LAMBDA(embedment, yield_moment, friction_angle, unit_weight, diameter,
-    LET(
-        k, unit_weight*diameter*Rankine_Kp(friction_angle),
-        IF(embedment>0,yield_moment/embedment+0.5*k*embedment^2,NA())
-    ));
+/** Integrates a pressure table from the head: shear V = lateral_load and moment = head_moment at the top; optional toe_force at the tip. Returns Depth, Pressure, Shear, Moment; the bottom row checks equilibrium. Uses shear_moment_profile. */
+lateralpile_profile = LAMBDA(reaction, lateral_load, [head_moment], [toe_force],
+LET(z, INDEX(reaction, , 1), q, INDEX(reaction, , 2), P, lateral_load,
+ Mh, IF(ISOMITTED(head_moment), 0, IF(ISNUMBER(head_moment), head_moment, 0)),
+ toe, IF(ISOMITTED(toe_force), 0, IF(ISNUMBER(toe_force), toe_force, 0)),
+ top, INDEX(z, 1), tip, INDEX(z, ROWS(z)),
+ d, DROP(shear_moment_profile(z, -q, VSTACK(top, top, tip), VSTACK(P, Mh, toe), {"force"; "moment"; "force"}, 6), 1),
+ VSTACK({"Depth", "Pressure", "Shear", "Moment"}, HSTACK(INDEX(d, , 1), -INDEX(d, , 2), INDEX(d, , 3), INDEX(d, , 4)))));
 
-/** Broms LONG pile in sand (plastic hinge): returns {Pult; hinge depth f}; solves Pult(load_height + 0.544 sqrt(Pult/(gamma B Kp))) = yield_moment (2x if fixed). */
-lateralpile_Broms_cohesionless_long = LAMBDA(yield_moment, load_height, friction_angle, unit_weight, diameter, [fixed_head],
-    LET(
-        k, unit_weight*diameter*Rankine_Kp(friction_angle),
-        coef, 2/3*SQRT(2/3)/SQRT(k),
-        moment, IF(IF(ISOMITTED(fixed_head),FALSE,fixed_head),2,1)*yield_moment,
-        load, REDUCE((moment/coef)^(2/3),SEQUENCE(30),LAMBDA(x,i,x-(x*(load_height+coef*SQRT(x))-moment)/(load_height+1.5*coef*SQRT(x)))),
-        f, SQRT(2*load/(3*k)),
-        VSTACK(load,f)
-    ));
-
-/** Broms Pult in sand, all mechanisms: one row per embedment with {short, intermediate, long, governing}; intermediate is #N/A for a free head. */
-lateralpile_Broms_cohesionless_Pult = LAMBDA(embedment, yield_moment, load_height, friction_angle, unit_weight, diameter, [fixed_head],
-    LET(
-        fixed, IF(ISOMITTED(fixed_head),FALSE,fixed_head),
-        short, lateralpile_Broms_cohesionless_short(embedment,load_height,friction_angle,unit_weight,diameter,fixed),
-        inter, IF(fixed,lateralpile_Broms_cohesionless_intermediate(embedment,yield_moment,friction_angle,unit_weight,diameter),NA()+0*embedment),
-        long, INDEX(lateralpile_Broms_cohesionless_long(yield_moment,load_height,friction_angle,unit_weight,diameter,fixed),1)+0*embedment,
-        HSTACK(short,inter,long,min_by_row(HSTACK(short,inter,long)))
-    ));
-
-/** Broms SHORT free-head pile in sand: profile {Depth, Reaction, Shear, Moment} (header + profile rows). */
-lateralpile_Broms_cohesionless_profile = LAMBDA(load, load_height, friction_angle, unit_weight, diameter, [embedment_depth],
-    LET(
-        k, unit_weight*diameter*Rankine_Kp(friction_angle),
-        embed, IF(ISOMITTED(embedment_depth),INDEX(lateralpile_Broms_cohesionless_design(load,load_height,friction_angle,unit_weight,diameter),1),embedment_depth),
-        depth, IF(load_height=0,VSTACK(0,-embed),VSTACK(load_height,0,-embed)),
-        reaction, IF(depth>0,0,-3*k*depth),
-        VSTACK({"Depth","Reaction","Shear","Moment"},lateralpile_integrate(depth,reaction,load,50))
-    ));
-
-/** Broms SHORT free-head pile in clay, DESIGN: returns {embedment; rotation depth; depth of Mmax; Mmax} for a lateral load. */
-lateralpile_Broms_cohesive_design = LAMBDA(load, load_height, undrained_strength, diameter,
-    LET(
-        ultimate, 9*undrained_strength*diameter,
-        f, ABS(load)/ultimate,
-        inactive, 1.5*diameter,
-        embed, 2*SQRT(f*(load_height+inactive+f/2))+inactive+f,
-        VSTACK(embed,(inactive+f+embed)/2,f+inactive,(load_height+inactive+f/2)*load)
-    ));
-
-/** Broms SHORT pile in clay, CAPACITY: Pult for an embedment (may be a column; 0 if embedment <= 1.5 diameter). */
-lateralpile_Broms_cohesive_short = LAMBDA(embedment, load_height, undrained_strength, diameter, [fixed_head],
-    LET(
-        ultimate, 9*undrained_strength*diameter,
-        inactive, 1.5*diameter,
-        fixed, IF(ISOMITTED(fixed_head),FALSE,fixed_head),
-        G, embedment-inactive,
-        w, load_height+inactive+G/2,
-        IF(embedment<=inactive,0,IF(fixed,ultimate*G,2*ultimate*(-w+SQRT(w^2+G^2/4))))
-    ));
-
-/** Broms INTERMEDIATE fixed-head pile in clay (plastic hinge at the cap): Pult for an embedment (may be a column; #N/A if embedment <= 1.5 diameter). */
-lateralpile_Broms_cohesive_intermediate = LAMBDA(embedment, yield_moment, undrained_strength, diameter,
-    LET(
-        ultimate, 9*undrained_strength*diameter,
-        inactive, 1.5*diameter,
-        G, embedment-inactive,
-        w, inactive+G/2,
-        IF(embedment<=inactive,NA(),2*ultimate*(-w+SQRT(w^2+yield_moment/ultimate+G^2/4)))
-    ));
-
-/** Broms LONG pile in clay (plastic hinge): returns {Pult; f; hinge depth 1.5 diameter + f}. */
-lateralpile_Broms_cohesive_long = LAMBDA(yield_moment, load_height, undrained_strength, diameter, [fixed_head],
-    LET(
-        ultimate, 9*undrained_strength*diameter,
-        inactive, 1.5*diameter,
-        fixed, IF(ISOMITTED(fixed_head),FALSE,fixed_head),
-        load, IF(fixed,ultimate*(-inactive+SQRT(inactive^2+4*yield_moment/ultimate)),ultimate*(-(load_height+inactive)+SQRT((load_height+inactive)^2+2*yield_moment/ultimate))),
-        f, load/ultimate,
-        VSTACK(load,f,inactive+f)
-    ));
-
-/** Broms Pult in clay for all mechanisms: one row per embedment with {short, intermediate, long, governing}; intermediate is #N/A for a free head. */
-lateralpile_Broms_cohesive_Pult = LAMBDA(embedment, yield_moment, load_height, undrained_strength, diameter, [fixed_head],
-    LET(
-        fixed, IF(ISOMITTED(fixed_head),FALSE,fixed_head),
-        short, lateralpile_Broms_cohesive_short(embedment,load_height,undrained_strength,diameter,fixed),
-        inter, IF(fixed,lateralpile_Broms_cohesive_intermediate(embedment,yield_moment,undrained_strength,diameter),NA()+0*embedment),
-        long, INDEX(lateralpile_Broms_cohesive_long(yield_moment,load_height,undrained_strength,diameter,fixed),1)+0*embedment,
-        HSTACK(short,inter,long,min_by_row(HSTACK(short,inter,long)))
-    ));
-
-/** Broms SHORT free-head pile in clay: profile {Depth, Reaction, Shear, Moment} (header + 121 rows). */
-lateralpile_Broms_cohesive_profile = LAMBDA(load, load_height, undrained_strength, diameter, [embedment_depth], [rotation_depth],
-    LET(
-        ultimate, 9*undrained_strength*diameter,
-        loadLength, ABS(load)/ultimate,
-        inactive, 1.5*diameter,
-        embedment, IF(ISOMITTED(embedment_depth),2*SQRT(loadLength*(load_height+inactive+loadLength/2))+inactive+loadLength,embedment_depth),
-        rotation, IF(ISOMITTED(rotation_depth),(inactive+loadLength+embedment)/2,rotation_depth),
-        depth, VSTACK(load_height,0,-inactive,-inactive,-rotation,-rotation,-embedment),
-        reaction, VSTACK(0,0,0,ultimate,ultimate,-ultimate,-ultimate),
-        VSTACK({"Depth","Reaction","Shear","Moment"},lateralpile_integrate(depth,reaction,load,20))
-    ));
+/** Broms ultimate soil resistance pu {depth, pu} between two depths (force per unit pile length). Clay (undrained_strength > 0): 0 down to 1.5 diameter, then 9 su diameter. Sand: 3 unit_weight diameter Kp z. */
+lateralpile_soil_resistance = LAMBDA(top_depth, bottom_depth, diameter, [undrained_strength], [friction_angle], [unit_weight],
+LET(top, top_depth, bottom, bottom_depth, b, diameter,
+ clay, IF(ISOMITTED(undrained_strength), FALSE, IF(ISNUMBER(undrained_strength), undrained_strength > 0, FALSE)),
+ IF(clay,
+  LET(zc, 1.5 * b, pu, 9 * undrained_strength * b,
+   IF(AND(top < zc, bottom > zc),
+    VSTACK(HSTACK(top, 0), HSTACK(zc, 0), HSTACK(zc, pu), HSTACK(bottom, pu)),
+    VSTACK(HSTACK(top, IF(top >= zc, pu, 0)), HSTACK(bottom, IF(top >= zc, pu, 0))))),
+  LET(k, 3 * unit_weight * b * Rankine_Kp(friction_angle),
+   VSTACK(HSTACK(top, k * top), HSTACK(bottom, k * bottom))))));
 
 /** Plotting points of a log spiral r = rValue·exp(−θ·tanφ). Inputs: pt centre, rValue, phi (deg), optional ta_, tb_ angles (deg), n_ points (default 100). */
 logSpiral = LAMBDA(pt, rValue, phi, [ta_], [tb_], [n_],
@@ -2064,28 +2017,30 @@ shearMoment = LAMBDA(d, p, k,
 beam = LAMBDA(d, p, [n],
     shearMoment(d, p, IF(ISOMITTED(n), 20, n)));
 
-/** Shear and moment diagram with header (depth, pressure, shear, moment). Inputs: d, p columns, optional n subdivisions (default 20). */
-pressure_shear_moment = LAMBDA(d, p, [n],
-    VSTACK({"Depth", "Pressure", "Shear", "Moment"},
-           shearMoment(d, p, IF(ISOMITTED(n), 20, n))));
+/** Splits a {depth, pressure} table at depth zi (two rows, so a concentrated load can jump there). No change if zi is at the top or bottom. */
+insert_node = LAMBDA(table, zi,
+LET(z, CHOOSECOLS(table, 1), p, CHOOSECOLS(table, 2), j, SUM(--(z <= zi)),
+ IF(AND(zi > INDEX(z, 1), zi < INDEX(z, ROWS(z))),
+  LET(pz, INDEX(p, j) + (zi - INDEX(z, j))*(INDEX(p, j + 1) - INDEX(p, j))/(INDEX(z, j + 1) - INDEX(z, j)),
+   VSTACK(TAKE(table, j), HSTACK(zi, pz), HSTACK(zi, pz), DROP(table, j))),
+  table)));
 
-/** Shear and moment diagram with an anchor force Ta at depth da (sheet-pile walls). Inputs: d, p columns, da, Ta, optional n subdivisions (default 20). */
-pressure_shear_moment_anchor = LAMBDA(d, p, da, Ta, [n],
-    LET(
-        j, MIN(SUM(--(d <= da)), ROWS(d) - 1),
-        dj, INDEX(d, j),
-        pj, INDEX(p, j),
-        pc, pj + (da - dj)*(INDEX(p, j + 1) - pj)/(INDEX(d, j + 1) - dj),
-        dd, VSTACK(TAKE(d, j), da, da, DROP(d, j)),
-        pp, VSTACK(TAKE(p, j), pc, pc, DROP(p, j)),
-        profileRows, shearMoment(dd, pp, IF(ISOMITTED(n), 20, n)),
-        x, CHOOSECOLS(profileRows, 1),
-        after, SEQUENCE(ROWS(x)) > XMATCH(da, x),
-        V, CHOOSECOLS(profileRows, 3) + Ta*after,
-        M, CHOOSECOLS(profileRows, 4) + Ta*IF(after, x - da, 0),
-        VSTACK({"Depth", "Pressure", "Shear", "Moment"},
-               HSTACK(x, CHOOSECOLS(profileRows, 2), V, M))
-    ));
+/** Shear and moment of a piecewise-linear pressure plus point loads, without header. point_loads rows: {depth, force, moment}. V = M = 0 at the first row. Returns {depth, pressure, shear, moment}. */
+shear_moment_diagram = LAMBDA(depth, pressure, subdivisions, [point_loads],
+LET(loads, IF(ISOMITTED(point_loads), HSTACK(INDEX(depth, 1), 0, 0), point_loads),
+ table, REDUCE(HSTACK(depth, pressure), CHOOSECOLS(loads, 1), LAMBDA(t, zi, insert_node(t, zi))),
+ diagram, shearMoment(CHOOSECOLS(table, 1), CHOOSECOLS(table, 2), subdivisions),
+ z, CHOOSECOLS(diagram, 1),
+ added, REDUCE(HSTACK(0*z, 0*z), SEQUENCE(ROWS(loads)), LAMBDA(acc, i, LET(zi, INDEX(loads, i, 1), F, INDEX(loads, i, 2), Mi, INDEX(loads, i, 3),
+  below, SEQUENCE(ROWS(z)) >= SUM(--(z <= zi)), acc + HSTACK(F*below, (F*(z - zi) + Mi)*below)))),
+ HSTACK(z, CHOOSECOLS(diagram, 2), CHOOSECOLS(diagram, 3) + CHOOSECOLS(added, 1), CHOOSECOLS(diagram, 4) + CHOOSECOLS(added, 2))));
+
+/** Shear and moment from a pressure table and concentrated loads (walls, piles, beams). load_depth, load_value, load_type ("force" or "moment"): one row per load, e.g. an anchor force. subdivisions default 10. Returns header + {Depth, Pressure, Shear, Moment}. */
+shear_moment_profile = LAMBDA(depth, pressure, [load_depth], [load_value], [load_type], [subdivisions],
+LET(nsub, IF(ISOMITTED(subdivisions), 10, subdivisions),
+ moment, LEFT(load_type, 1) = "m",
+ loads, IF(ISOMITTED(load_depth), HSTACK(INDEX(depth, 1), 0, 0), HSTACK(load_depth, IF(moment, 0, load_value), IF(moment, load_value, 0))),
+ VSTACK({"Depth", "Pressure", "Shear", "Moment"}, shear_moment_diagram(depth, pressure, nsub, loads))));
 
 // Sources: SPT_2024.xlsx
 /** Allowable bearing pressure from a single SPT N value. Inputs: N, B, D (m), author: bowles, meyerhof, terzaghi. */
@@ -2101,14 +2056,6 @@ SPT_bearing_direct = LAMBDA(N, B, D, author,
 /** ASTM D2487 group symbol and group name {symbol, name}. Inputs: % passing No. 4 and No. 200, optional Cu, Cc, LL, PL, LL oven-dried/LL not dried (blank = inorganic). */
 classify_ASTM2487 = LAMBDA(percent_passing_no4,percent_passing_no200,[uniformity_coefficient],[curvature_coefficient],[liquid_limit],[plastic_limit],[oven_dried_LL_ratio],LET(cuV,IF(ISOMITTED(uniformity_coefficient),0,N(uniformity_coefficient)),ccV,IF(ISOMITTED(curvature_coefficient),0,N(curvature_coefficient)),llV,IF(ISOMITTED(liquid_limit),0,N(liquid_limit)),plV,IF(ISOMITTED(plastic_limit),0,N(plastic_limit)),rt,IF(ISOMITTED(oven_dried_LL_ratio),1,IF(N(oven_dried_LL_ratio)=0,1,N(oven_dried_LL_ratio))),gravel,100-percent_passing_no4,sand,percent_passing_no4-percent_passing_no200,plus,100-percent_passing_no200,piV,llV-plV,above,piV>=0.73*(llV-20),ftype,IF(OR(piV<4,NOT(above)),"M",IF(AND(llV<50,piV<=7),"CL-ML","C")),isG,gravel>sand,gL,IF(isG,"G","S"),main,IF(isG,"gravel","sand"),other,IF(isG,"sand","gravel"),oPct,IF(isG,sand,gravel),withO,IF(oPct>=15," with "&other,""),andO,IF(oPct>=15," and "&other,""),good,AND(cuV>=IF(isG,4,6),ccV>=1,ccV<=3),grd,IF(good,"W","P"),grdTxt,IF(good,"Well-graded ","Poorly graded "),fm,IF(ftype="M","M","C"),cSym,IFS(percent_passing_no200<5,gL&grd,percent_passing_no200<=12,gL&grd&"-"&gL&fm,ftype="M",gL&"M",ftype="C",gL&"C",TRUE,gL&"C-"&gL&"M"),cName,IFS(percent_passing_no200<5,grdTxt&main&withO,percent_passing_no200<=12,grdTxt&main&IF(fm="M"," with silt"&andO," with clay"&andO&" (or silty clay"&andO&")"),ftype="M","Silty "&main&withO,ftype="C","Clayey "&main&withO,TRUE,"Silty, clayey "&main&withO),org,rt<0.75,fSym,IF(org,IF(llV<50,"OL","OH"),IF(llV<50,IF(NOT(above),"ML",IF(piV>7,"CL",IF(piV>=4,"CL-ML","ML"))),IF(above,"CH","MH"))),base,IF(org,IF(IF(llV<50,AND(piV>=4,above),above),"organic clay","organic silt"),SWITCH(fSym,"CL","lean clay","CL-ML","silty clay","ML","silt","CH","fat clay","elastic silt")),capBase,UPPER(LEFT(base))&MID(base,2,50),sg,sand>=gravel,fName,IF(plus<15,capBase,IF(plus<30,capBase&IF(sg," with sand"," with gravel"),IF(sg,"Sandy "&base&IF(gravel>=15," with gravel",""),"Gravelly "&base&IF(sand>=15," with sand","")))),IF(percent_passing_no200<50,HSTACK(cSym,cName),HSTACK(fSym,fName))));
 
-
-/** Shared lateral-pile integration helper. Descending coordinates and piecewise-linear line reaction, initial top shear, and subdivisions per segment. Returns depth, reaction, shear, moment without a header. Reuses shearMoment; applies the lateral-pile moment sign convention. */
-lateralpile_integrate = LAMBDA(x,pressure,topShear,subdivisions,
- LET(profile,shearMoment(x,pressure,subdivisions),
- position,CHOOSECOLS(profile,1),
- shear,CHOOSECOLS(profile,3)+topShear,
- moment,-CHOOSECOLS(profile,4)-topShear*(position-INDEX(x,1)),
- HSTACK(position,CHOOSECOLS(profile,2),shear,moment)));
 
 /** Contour H=level traced cell by cell from the domain boundary; ~2 points per cell. seepage_eqline(xs,ys,H,level,[branch],[smooth],[nmax]) */
 seepage_eqline = LAMBDA(x_coordinates,y_coordinates,total_heads,head_level,[branch],[smooth],[max_steps],LET(xv,TOCOL(x_coordinates),yv,TOCOL(y_coordinates),n,ROWS(xv),m,ROWS(yv),lv,head_level,br,IF(ISOMITTED(branch),1,MAX(1,branch)),sm,IF(ISOMITTED(smooth),1,IF(smooth=0,0,1)),ncell,(n-1)*(m-1),nm,IF(ISOMITTED(max_steps),ncell+1,IF(max_steps>0,max_steps,ncell+1)),tx,0.25*MEDIAN(ABS(DROP(xv,1)-DROP(xv,-1))),ty,0.25*MEDIAN(ABS(DROP(yv,1)-DROP(yv,-1))),OKG,MAKEARRAY(m-1,n-1,LAMBDA(rr,cc,seepage_cellok(x_coordinates,y_coordinates,total_heads,rr,cc))),OK,LAMBDA(rr,cc,IF(OR(rr<1,cc<1,rr>m-1,cc>n-1),FALSE,INDEX(OKG,rr,cc))),EROWA,LAMBDA(rr,eg,IF(eg=3,rr+1,rr)),ECOLA,LAMBDA(cc,eg,IF(eg=2,cc+1,cc)),EROWB,LAMBDA(rr,eg,IF(eg=1,rr,rr+1)),ECOLB,LAMBDA(cc,eg,IF(eg=4,cc,cc+1)),CROSS,LAMBDA(rr,cc,eg,(INDEX(total_heads,EROWA(rr,eg),ECOLA(cc,eg))>=lv)<>(INDEX(total_heads,EROWB(rr,eg),ECOLB(cc,eg))>=lv)),EPT,LAMBDA(rr,cc,eg,LET(ia,EROWA(rr,eg),ja,ECOLA(cc,eg),ib,EROWB(rr,eg),jb,ECOLB(cc,eg),hza,INDEX(total_heads,ia,ja),hzb,INDEX(total_heads,ib,jb),tq,(lv-hza)/(hzb-hza),HSTACK(INDEX(xv,ja)+tq*(INDEX(xv,jb)-INDEX(xv,ja)),INDEX(yv,ia)+tq*(INDEX(yv,ib)-INDEX(yv,ia))))),NROW,LAMBDA(rr,eg,rr+IF(eg=1,-1,IF(eg=3,1,0))),NCOL,LAMBDA(cc,eg,cc+IF(eg=2,1,IF(eg=4,-1,0))),NENT,LAMBDA(eg,MOD(eg+1,4)+1),SEEDOK,LAMBDA(kq,LET(cq,INT((kq-1)/4),rr,INT(cq/(n-1))+1,cc,MOD(cq,n-1)+1,eg,MOD(kq-1,4)+1,IF(NOT(OK(rr,cc)),FALSE,IF(NOT(CROSS(rr,cc,eg)),FALSE,NOT(OK(NROW(rr,eg),NCOL(cc,eg))))))),allk,SEQUENCE(4*ncell),ks,FILTER(allk,MAP(allk,SEEDOK),0),IF(OR(INDEX(ks,1)=0,ROWS(ks)<br),NA(),LET(kq,INDEX(ks,br),cq,INT((kq-1)/4),rs,INT(cq/(n-1))+1,cs,MOD(cq,n-1)+1,es,MOD(kq-1,4)+1,INTERIOR,LAMBDA(rr,cc,px,py,qx,qy,LET(xa,INDEX(xv,cc),xb,INDEX(xv,cc+1),ya,INDEX(yv,rr),yb,INDEX(yv,rr+1),hA,INDEX(total_heads,rr,cc),hB,INDEX(total_heads,rr,cc+1),hC,INDEX(total_heads,rr+1,cc),hD,INDEX(total_heads,rr+1,cc+1),NW,LAMBDA(pt,LET(mx,INDEX(pt,1),my,INDEX(pt,2),tt,(mx-xa)/(xb-xa),uu,(my-ya)/(yb-ya),hh,(1-uu)*((1-tt)*hA+tt*hB)+uu*((1-tt)*hC+tt*hD),gx,((1-uu)*(hB-hA)+uu*(hD-hC))/(xb-xa),gy,((1-tt)*(hC-hA)+tt*(hD-hB))/(yb-ya),gg,gx^2+gy^2,IF(gg=0,pt,HSTACK(mx-(hh-lv)*gx/gg,my-(hh-lv)*gy/gg)))),pz,NW(NW(HSTACK((px+qx)/2,(py+qy)/2))),HSTACK(MIN(MAX(INDEX(pz,1),MIN(xa,xb)),MAX(xa,xb)),MIN(MAX(INDEX(pz,2),MIN(ya,yb)),MAX(ya,yb))))),STEP,LAMBDA(acc,it,LET(last,TAKE(acc,-1),rr,INDEX(last,1,3),cc,INDEX(last,1,4),eg,INDEX(last,1,5),IF(rr=0,acc,LET(ea,MOD(eg,4)+1,eb,MOD(eg+1,4)+1,ec,MOD(eg+2,4)+1,ex,IF(CROSS(rr,cc,ea),ea,IF(CROSS(rr,cc,eb),eb,IF(CROSS(rr,cc,ec),ec,0))),IF(ex=0,VSTACK(DROP(acc,-1),HSTACK(TAKE(last,,2),0,0,0)),LET(q,EPT(rr,cc,ex),qx,INDEX(q,1),qy,INDEX(q,2),px,INDEX(last,1,1),py,INDEX(last,1,2),rn,NROW(rr,ex),cn,NCOL(cc,ex),go,IF(OK(rn,cn),NOT(AND(rn=rs,cn=cs)),FALSE),newrow,IF(go,HSTACK(qx,qy,rn,cn,NENT(ex)),HSTACK(qx,qy,0,0,0)),thin,OR(ABS(INDEX(xv,cc+1)-INDEX(xv,cc))<tx,ABS(INDEX(yv,rr+1)-INDEX(yv,rr))<ty),IF(OR(sm=0,thin),VSTACK(acc,newrow),VSTACK(acc,HSTACK(INTERIOR(rr,cc,px,py,qx,qy),0,0,0),newrow)))))))),start,HSTACK(EPT(rs,cs,es),rs,cs,es),path,REDUCE(start,SEQUENCE(nm),STEP),TAKE(path,,2)))));
@@ -2485,19 +2432,6 @@ consolidation_fitting = LAMBDA(elapsed_time,dial_change,drainage_length,LET(tp,F
 /** Creep line: slope of the ruler on the last half log cycle (span), through the last reading. {C_alpha; slope; readings after t_s; t_s, where the ruler levels off; d on the line at t_s}. */
 consolidation_creep = LAMBDA(elapsed_time,dial_change,specimen_height,[ruler_span],[leveling_fraction],LET(sp,IF(ISOMITTED(ruler_span),0.5,ruler_span),al,IF(ISOMITTED(leveling_fraction),0.2,leveling_fraction),tp,FILTER(elapsed_time,elapsed_time>0),x,LOG10(tp),y,FILTER(dial_change,elapsed_time>0),ch,chord_profile(x,y,sp),drop,CHOOSECOLS(ch,3)-CHOOSECOLS(ch,2),m,TAKE(drop,-1)/sp,ad,ABS(drop),last,TAKE(ad,-1),lim,last+al*(MAX(ad)-last),i_out,IFERROR(XMATCH(TRUE,ad>lim,0,-1),0),x_c,INDEX(CHOOSECOLS(ch,1),i_out+1),t_s,INDEX(FILTER(tp,x>=x_c),1),VSTACK(ABS(m)/specimen_height,m,SUM(--(x>=x_c)),t_s,TAKE(y,-1)+m*(LOG10(t_s)-TAKE(x,-1)))));
 
-/** One row per load increment for a whole test: cv, d0, d100, r1, rp, rs by log time, square-root time and fitting, then C_alpha_epsilon (19 columns). */
-consolidation_table = LAMBDA(loads, load_no, t_all, d_all, D_ini, D_fin, h_0, dial_0, [n_drain],
-    LET(
-        nd,    IF(ISOMITTED(n_drain), 2, n_drain),
-        blank, EXPAND("", 1, 19, ""),
-        six,   LAMBDA(rr, rg, h_s, LET( cv_u, INDEX(rr, 1), da, INDEX(rr, 2), db, INDEX(rr, 3), Hd, (h_s + (da + db) / 2) / nd, r_1, ABS(da) / rg, r_p, ABS(db - da) / rg, col, SEQUENCE(1, 6), IF(col = 1, cv_u * Hd ^ 2, IF(col = 2, da, IF(col = 3, db, IF(col = 4, r_1, IF(col = 5, r_p, 1 - r_1 - r_p))))))),
-        t_n,   IFERROR(--t_all, ""),
-        d_n,   IFERROR(--d_all, ""),
-        rowf,  LAMBDA(i, LET( L, INDEX(loads, i), ok, (load_no = L) * ISNUMBER(t_n) * ISNUMBER(d_n), IF(SUM(ok) < 8, blank, LET( tr, FILTER(t_n, ok), dr, FILTER(d_n, ok), tt, tr - INDEX(tr, 1), dd, dr - INDEX(dr, 1), rng, ABS(INDEX(D_fin, i) - INDEX(D_ini, i)), Hs, h_0 - (dial_0 - INDEX(D_ini, i)), ma_r, consolidation_log_time(tt, dd, 1, , , TRUE), mb_r, consolidation_sqrt_time(tt, dd, 1, , , , TRUE), mc_r, consolidation_fitting(tt, dd, 1, , , TRUE), ma, IF(SEQUENCE(3), IF(IFERROR(ROWS(ma_r), 0) >= 3, TAKE(ma_r, 3), ma_r)), mb, IF(SEQUENCE(3), IF(IFERROR(ROWS(mb_r), 0) >= 3, TAKE(mb_r, 3), mb_r)), mc, IF(SEQUENCE(3), IF(IFERROR(ROWS(mc_r), 0) >= 3, TAKE(mc_r, 3), mc_r)), ae_r, consolidation_creep(tt, dd, Hs), ae, IF(SEQUENCE(1, 1), ae_r), HSTACK(six(ma, rng, Hs), six(mb, rng, Hs), six(mc, rng, Hs), ae))))),
-        DROP(REDUCE("", SEQUENCE(ROWS(loads)), LAMBDA(acc, j, VSTACK(acc, rowf(j)))), 1)
-    )
-);
-
 // ---------------------------------------------------------------- geolabXL 0.4 (2026-11-16): laboratory functions of the book
 
 /** Chart data for the ASTM D2487 decision tree of one soil. trees: tree table (tree, id, parent, x, y, label, kind, key). symbol, name: from classify_ASTM2487. Returns the tree title, a row of headings, then the node labels and the x, y of the lines, the soi */
@@ -2573,7 +2507,7 @@ compaction_fit = LAMBDA(water_content, dry_unit_weight, specific_gravity, [water
 cone_penetration = LAMBDA(dial_before,dial_after,trim_rows(ABS(dial_after-dial_before),dial_after));
 
 /** Ruler fit: theoretical ruler bell fitted to the measured ruler up to a quarter log cycle past its peak; d0 from the Eq. 60 line. {cv; d0; d100; t50; t90; t at the peak; creep slope}. */
-consolidation_chord = LAMBDA(elapsed_time,dial_change,drainage_length,[ruler_span],LET(sp,IF(ISOMITTED(ruler_span),0.5,ruler_span),q,10^(sp/2),tp,FILTER(elapsed_time,elapsed_time>0),dp,FILTER(dial_change,elapsed_time>0),ch,chord_profile(LOG10(tp),dp,sp),tm,10^(CHOOSECOLS(ch,1)+sp/2),s,(CHOOSECOLS(ch,3)-CHOOSECOLS(ch,2))/sp,k,XMATCH(MAX(ABS(s)),ABS(s)),use,tm<=INDEX(tm,k)*q,tu,FILTER(tm,use),su,FILTER(s,use),bell,LAMBDA(a,(consolidation_U(a*tu*q)-consolidation_U(a*tu/q))/sp),err,LAMBDA(a,LET(r,bell(a),IFERROR(SUM((su-SUM(su*r)/SUM(r*r)*r)^2),1E+99))),ga,10^SEQUENCE(126,1,-3,0.04),ea,MAP(ga,err),ac,XLOOKUP(MIN(ea),ea,ga),gb,ac*10^SEQUENCE(81,1,-0.04,0.001),eb,MAP(gb,err),af,XLOOKUP(MIN(eb),eb,gb),r,bell(af),d_p,SUM(su*r)/SUM(r*r),d_0,INDEX(consolidation_sqrt_time(elapsed_time,dial_change,drainage_length),2),VSTACK(af*drainage_length^2,d_0,d_0+d_p,0.197/af,0.848/af,INDEX(tm,k),TAKE(s,-1))));
+consolidation_chord = LAMBDA(elapsed_time,dial_change,drainage_length,[ruler_span],LET(sp,IF(ISOMITTED(ruler_span),0.5,ruler_span),q,10^(sp/2),tp,FILTER(elapsed_time,elapsed_time>0),dp,FILTER(dial_change,elapsed_time>0),ch,chord_profile(LOG10(tp),dp,sp),tm,10^(CHOOSECOLS(ch,1)+sp/2),s,(CHOOSECOLS(ch,3)-CHOOSECOLS(ch,2))/sp,k,XMATCH(MAX(ABS(s)),ABS(s)),use,tm<=INDEX(tm,k)*q,tu,FILTER(tm,use),su,FILTER(s,use),bell,LAMBDA(a,(consolidation_U(a*tu*q)-consolidation_U(a*tu/q))/sp),err,LAMBDA(a,LET(shape,bell(a),IFERROR(SUM((su-SUM(su*shape)/SUM(shape*shape)*shape)^2),1E+99))),ga,10^SEQUENCE(126,1,-3,0.04),ea,MAP(ga,err),ac,XLOOKUP(MIN(ea),ea,ga),gb,ac*10^SEQUENCE(81,1,-0.04,0.001),eb,MAP(gb,err),af,XLOOKUP(MIN(eb),eb,gb),shape,bell(af),d_p,SUM(su*shape)/SUM(shape*shape),d_0,INDEX(consolidation_sqrt_time(elapsed_time,dial_change,drainage_length),2),VSTACK(af*drainage_length^2,d_0,d_0+d_p,0.197/af,0.848/af,INDEX(tm,k),TAKE(s,-1))));
 
 /** Secondary compression coefficient C_alpha_eps of every load step. */
 consolidation_creep_steps = LAMBDA(load_numbers,reading_load_numbers,reading_times,dial_readings,initial_height,initial_dial,DROP(REDUCE("",load_numbers,LAMBDA(acc,L,LET(rd,consolidation_step(L,reading_load_numbers,reading_times,dial_readings),dial,FILTER(dial_readings,reading_load_numbers=L),VSTACK(acc,INDEX(consolidation_creep(CHOOSECOLS(rd,1),CHOOSECOLS(rd,2),initial_height-(initial_dial-INDEX(dial,1))),1))))),1));
@@ -2619,9 +2553,6 @@ liquid_limit = LAMBDA(number_of_blows,water_content,LET(N,trim_rows(number_of_bl
 
 /** Liquid limit by fall cone: line w = A d + B fitted to penetrations d (mm) and water contents w; returns {LL; A}, LL = A d_ref + B, d_ref = 20 mm unless given. */
 liquid_limit_cone = LAMBDA(penetration,moisture,[d_ref],LET(d,trim_rows(penetration,penetration),w,trim_rows(moisture,penetration),dr,IF(ISOMITTED(d_ref),20,d_ref),A,SLOPE(w,d),B,INTERCEPT(w,d),VSTACK(A*dr+B,A)));
-
-/** Peak friction angle (deg) of the CD test. */
-model_phi = LAMBDA(x,INDEX(triaxial_cd_chain(x),9));
 
 /** Specimen of the unconfined compression test: {w; gamma; gamma_d; e0; S; gamma_sat} from x = {h0 (cm); d0 (cm); tare + wet (g); tare + dry (g); tare (g); Gs}. */
 model_specimen = LAMBDA(x,LET(h0,INDEX(x,1),d0,INDEX(x,2),wet,INDEX(x,3),dry,INDEX(x,4),tare,INDEX(x,5),gs,INDEX(x,6),w,water_content(tare,wet,dry),VSTACK(w,soil_weight_volume(wet-tare,PI()*d0^2/4*h0,gs,w))));
@@ -2725,9 +2656,6 @@ shrinkage_limit = LAMBDA(mass_dish,mass_dish_wet_soil,mass_dish_dry_soil,dish_vo
 
 /** Returns {bulk unit weight; dry unit weight; void ratio; degree of saturation; saturated unit weight} (kN/m3). mass (g), volume (cm3), water_content (decimal, 0 if omitted), unit_weight_water (9.81 kN/m3 if omitted). */
 soil_weight_volume = LAMBDA(mass,volume,specific_gravity,[water_content],[unit_weight_water],LET(wc,IF(ISOMITTED(water_content),0,water_content),gw,IF(ISOMITTED(unit_weight_water),9.81,unit_weight_water),gamma,mass/volume*gw,gamma_d,gamma/(1+wc),e,specific_gravity*gw/gamma_d-1,S,specific_gravity*wc/e,gamma_sat,(specific_gravity+e)*gw/(1+e),VSTACK(gamma,gamma_d,e,S,gamma_sat)));
-
-/** Stiffness (4 rows) then strength (6 rows) of the CD test of sheet Triaxial, and the inputs x = {W; H0; D0; Gs; dVc; s3; force factor; displacement factor; volume factor}. */
-triaxial_cd_chain = LAMBDA(x,LET(cons,triaxial_consolidation(INDEX(x,2),INDEX(x,3),INDEX(x,5)),curves,triaxial_drained(Triaxial!$A$34:$A$55*INDEX(x,8),Triaxial!$B$34:$B$55*INDEX(x,7),Triaxial!$C$34:$C$55*INDEX(x,9),INDEX(cons,1),INDEX(cons,2),INDEX(x,6)),st,triaxial_stiffness(curves),VSTACK(st,triaxial_strength(curves,INDEX(st,1)))));
 
 /** Returns {height; volume; area} after isotropic consolidation. Lengths in cm; volume_change = decrease of volume (cm3). */
 triaxial_consolidation = LAMBDA(initial_height,initial_diameter,volume_change,LET(initial_volume,PI()*initial_diameter^2/4*initial_height,cons_volume,initial_volume-volume_change,cons_height,initial_height*(1-volume_change/initial_volume/3),VSTACK(cons_height,cons_volume,cons_volume/cons_height)));
