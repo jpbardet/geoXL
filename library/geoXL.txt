@@ -1,4 +1,4 @@
-// GeoEXCEL version 0.43 — complete consolidated named-LAMBDA library (documented)
+// GeoEXCEL version 0.44 — complete consolidated named-LAMBDA library (documented)
 // Module name: GeoEXCEL
 // Paste this entire file into the GeoEXCEL module in Excel Labs.
 // Local names use underscores. Worksheet example: =GeoEXCEL.water_pressure(3, 2)
@@ -111,9 +111,11 @@
 //                    Updater fixes (the library could not be installed since 0.28): removed triaxial_cd_chain and model_phi (they
 //                    read the sheet Triaxial directly) and consolidation_table (it called consolidation_log_time with former
 //                    arguments); local names r and c renamed in loading_branch, curve_stiffness and consolidation_chord.
+// 0.44 (2026-11-23): clean-up: removed 21 functions that no course workbook calls, directly or through another function,
+//                    and that geolabXL does not use: beam, bearing_Nq, bearing_terms, CPT_Olsen_layers, CPT_Olsen_SCN, CPT_Robertson_layers, CPT_Robertson_SBT, CPT_stepProfile, distance_point_polyline, elastic_lineload_horizontal, elastic_stripload_xy, intersection_polygon_line_slope, intersection_spiral_segment, min_by_row, minimum, pile_capacity_SPT_Meyerhof, PMT_pile_shaftFriction, Polygon_inside, settlement_Schmertman_factor, slope_circle_polyline_cohesive, SPT_frictionAngle.
 
 /** Library version and release date, as text. Use =GeoEXCEL.version() to check which version is installed. */
-version = LAMBDA("GeoEXCEL 0.43 (2026-11-23)");
+version = LAMBDA("GeoEXCEL 0.44 (2026-11-23)");
 
 /** q_ult (kPa) for vertical loads: (author, phi, coh, q, gam, B, [L], [D], [eB], [eL], [use], [out]). Omitted/0 = off. use: "sdi" default, "s" = no depth factors. out 1 = table, 2 = 3 terms. Inclined loads: bearing_capacity_inclined. */
 bearing_capacity = LAMBDA(author,phi,coh,q,gam,B,[L],[D],[eB],[eL],[use],[out],LET(L_,IF(ISOMITTED(L),0,L),D_,IF(ISOMITTED(D),0,D),eB_,IF(ISOMITTED(eB),0,eB),eL_,IF(ISOMITTED(eL),0,eL),u,IF(ISOMITTED(use),"sdi",IF(use=0,"sdi",LOWER(use))),o,IF(ISOMITTED(out),0,out),g,bearing_effective(B,L_,eB_,eL_),Bp,INDEX(g,1),BL,INDEX(g,4),one,{1;1;1},N,bearing_factors(phi,author),s,IF(ISNUMBER(SEARCH("s",u)),bearing_shapeFactors(BL,phi,author),one),d,IF(ISNUMBER(SEARCH("d",u)),bearing_depthFactors(D_/B,phi,author),one),ld,VSTACK(coh,q,gam*Bp/2),t,N*s*d*ld,SWITCH(o,0,SUM(t),2,t,VSTACK(HSTACK("term","N","s","d","load","q_i"),HSTACK({"c";"q";"γ"},N,s,d,ld,t),HSTACK("q_ult","","","","",SUM(t))))));
@@ -141,9 +143,6 @@ bearing_factors = LAMBDA(phi, author_,
         Ng, SWITCH(a, 1, 2*(Nq+1)*TAN(f)/(1+0.4*SIN(f)), 2, 0, 3, (Nq-1)*TAN(1.4*f), 4, 1.5*(Nq-1)*TAN(f), 5, 2*(Nq+1)*TAN(f), 6, 2*(Nq-1)*TAN(f), 0, "Error"),
         VSTACK(Nc, Nq, Ng)
     ));
-
-/** Bearing factor Nq for the selected method (row 2 of bearing_factors). Inputs: Phi (deg), author_. */
-bearing_Nq = LAMBDA(Phi, author_, INDEX(bearing_factors(Phi, author_), 2));
 
 /** Shape factors {sc; sq; sγ}: (BL, phi, author, [opt_]). BL = B/L, 0 = strip. opt_ given = Terzaghi circular sγ = 0.6. */
 bearing_shapeFactors = LAMBDA(BL,phi,author,[opt_],LET(opt,ISOMITTED(opt_),authors,{"terzaghi","prandtl","meyerhof","hansen","vesic","ec7"},f,RADIANS(phi),auth,IFERROR(XMATCH(LOWER(author),authors,1),0),Ns,bearing_factors(phi,author),Nc,INDEX(Ns,1),Nq,INDEX(Ns,2),Kp,TAN(PI()/4+f/2)^2,sq,SWITCH(auth,3,IF(phi<10,1,1+0.1*BL*Kp),4,1+BL*SIN(f),5,1+BL*TAN(f),6,1+BL*SIN(f),1),sc,SWITCH(auth,1,1+0.3*BL,3,1+0.2*BL*Kp,4,IF(phi=0,1+0.2*BL,1+BL*Nq/Nc),5,IF(phi=0,1+0.2*BL,1+BL*Nq/Nc),6,IF(phi=0,1+0.2*BL,(sq*Nq-1)/(Nq-1)),1),sg,SWITCH(auth,1,IF(NOT(opt),0.6,1-0.2*BL),3,sq,4,MAX(0.6,1-0.4*BL),5,MAX(0.6,1-0.4*BL),6,1-0.3*BL,1),VSTACK(sc,sq,sg)));
@@ -411,16 +410,6 @@ elastic_lineload = LAMBDA(x, y,
         HSTACK("Stress sx,sy,sxy =", sx, sy, sxy)
     ));
 
-/** Stresses {sx, sy, sxy} per unit horizontal line load. Inputs: x horizontal offset, y depth. Multiply by the line load. */
-elastic_lineload_horizontal = LAMBDA(x, y,
-    LET(
-        temp, 2/PI()/(x^2+y^2)^2,
-        sy, temp*x*y^2,
-        sx, temp*x^3,
-        sxy, temp*x^2*y,
-        HSTACK("Stress sx,sy,sxy =", sx, sy, sxy)
-    ));
-
 /** Newmark influence factor under the corner of a uniformly loaded rectangle. Inputs: m = B/z, n = L/z. */
 elastic_Newmark_factor = LAMBDA(m, n,
     LET(
@@ -553,19 +542,6 @@ local_slope = LAMBDA(y,x,row,half_width,LET(a,MAX(1,row-half_width),b,MIN(ROWS(x
 
 /** Direction of a series: 1 when more steps increase than decrease, -1 otherwise. */
 main_direction = LAMBDA(values,LET(x,TOCOL(values),d,DROP(x,1)-DROP(x,-1),IF(SUM(--(d<0))>SUM(--(d>0)),-1,1)));
-
-/** Teaching example of golden-section minimization of x³ + 5x² − 10x on [A, B]. */
-minimum = LAMBDA(A, B, [iter_],
-    LET(
-        niter, 10,
-        gr, (SQRT(5)+1)/2,
-        iter, IF(ISOMITTED(iter_), 1, iter_),
-        cValue, B-(B-A)/gr,
-        d, A+(B-A)/gr,
-        Yc, cValue^3+5*cValue^2-10*cValue,
-        yd, d^3+5*d^2-10*d,
-        IF(iter<niter, IF(Yc<yd, minimum(A, d, iter+1), minimum(cValue, B, iter+1)), (A+B)/2)
-    ));
 
 /** Largest value of y in magnitude and the x where it first occurs: {y at the peak; x at the peak}. Incomplete pairs are ignored. */
 peak = LAMBDA(y,x,IF(ROWS(TOCOL(y))<>ROWS(TOCOL(x)),"Error: x and y have different lengths",LET(data,numeric_rows(HSTACK(TOCOL(y),TOCOL(x))),yy,CHOOSECOLS(data,1),xx,CHOOSECOLS(data,2),k,XMATCH(MAX(ABS(yy)),ABS(yy)),VSTACK(INDEX(yy,k),INDEX(xx,k)))));
@@ -810,17 +786,6 @@ water_pressure = LAMBDA(depth, waterTableDepth, [unitWeight],
         IF(depth>=waterTableDepth, gw*(depth-waterTableDepth), 0)
     ));
 
-/** Strip-load stress ratios in the order {sx, sy, sxy} (retaining-wall convention). Inputs: B full width, X offset, Y depth. */
-elastic_stripload_xy = LAMBDA(B, X, Y,
-    LET(
-        tm, ATAN2(Y, X-B/2),
-        tp, ATAN2(Y, X+B/2),
-        sy, 1/PI()*(tp-tm+SIN(tp-tm)*COS(tp+tm)),
-        sx, 1/PI()*(tp-tm-SIN(tp-tm)*COS(tp+tm)),
-        sxy, 1/PI()*(SIN(tp-tm)*SIN(tp+tm)),
-        HSTACK("sigx, sigy and tauxy =", sx, sy, sxy)
-    ));
-
 /** Plotting points of a circle or arc (header + n+1 points). Inputs: pt centre {x, y}, rValue radius, optional ta_, tb_ start/end angles (deg), n_ points (default 100). */
 circle = LAMBDA(pt, rValue, [ta_], [tb_], [n_],
     LET(
@@ -906,42 +871,6 @@ CPT_friction_angle = LAMBDA(z, qc, g, author_,
         SWITCH(a, 1, DEGREES(ATAN((LOG(qcs)+0.29)/2.68)), 2, DEGREES(ATAN(0.1+0.38*LOG(qcs))), 3, DEGREES(ATAN(0.38+0.27*LOG(qcs))), 4, 15.575*qcs^0.1714, 0)
     ));
 
-/** Layer thicknesses from an Olsen SCN profile (header + thickness, SCN+3). Input: cpt table with depth in column 1 and SCN in column 6. */
-CPT_Olsen_layers = LAMBDA(cpt,
-    LET(
-        d, CHOOSECOLS(cpt, 1),
-        CSN, CHOOSECOLS(cpt, 6)+3,
-        CSNshifted, VSTACK(0, DROP(CSN, -1)),
-        n, COUNTA(d),
-        dlast, HSTACK(INDEX(d, n), INDEX(CSN, n)),
-        dCSN, VSTACK(FILTER(HSTACK(d, CSN), CSN<>CSNshifted), dlast),
-        ds, CHOOSECOLS(dCSN, 1),
-        dshifted, VSTACK(0, DROP(ds, -1)),
-        h, ds-dshifted,
-        hCSN, CHOOSECOLS(dCSN, 2),
-        header, {"Layer thickness", "SCN+3"},
-        VSTACK(header, HSTACK(h, hCSN))
-    ));
-
-/** Olsen soil classification number (SCN) for a CPT profile: {Qn, Fr, SCN, name}. Inputs: dqs (depth, qc, fs), pa, n exponent, g, gw, dw. */
-CPT_Olsen_SCN = LAMBDA(dqs, pa, n, g, gw, dw,
-    LET(
-        name, {"organic clay and unstable clayey silts", "clays", "silt mixtures", "sand mixtures", "sands", "sands and gravels", "NA"},
-        SCNs, {-2, -1, 0, 1, 2, 3, 10},
-        d, CHOOSECOLS(dqs, 1),
-        Q, CHOOSECOLS(dqs, 2),
-        F, CHOOSECOLS(dqs, 3),
-        sigt, g*d,
-        sige, sigt-gw*IF(d>dw, d-dw, 0),
-        Qn, (Q-sigt)/pa*(pa/sige)^n,
-        Fr, F/(Q-sigt)*100,
-        QR, HSTACK(Qn, Fr),
-        i, BYROW(QR, LAMBDA(A, CPT_Olsen_SCN_row(CHOOSECOLS(A, 1), CHOOSECOLS(A, 2)))),
-        SCNname, INDEX(name, 1, i),
-        SCN, INDEX(SCNs, 1, i),
-        HSTACK(QR, SCN, SCNname)
-    ));
-
 /** Helper for CPT_Olsen_SCN: zone index (1–7) for one point. Inputs: Qt normalized tip resistance, Fr friction ratio (%). */
 CPT_Olsen_SCN_row = LAMBDA(Qt, Fr,
     LET(
@@ -966,51 +895,6 @@ CPT_Robertson_classification_chart = LAMBDA(x_, sel,
         x, LOG(x_),
         y, SWITCH(UPPER(sel), "A", -0.6662*x^3-1.7072*x^2-1.5868*x+0.4627, "B", 1.2802*x^3-1.2855*x^2+1.0234*x-0.1389, "C", 1.1037*x^3-0.009*x^2+0.6298*x+0.7673, "D", 1.0659*x^3-0.0174*x^2-2.6277*x+3.3431, "E", 0.7223*x^4+0.6844*x^3+0.4039*x^2+0.6797*x+1.2115, "F", 0.2897*x^3+0.8671*x^2+0.9718*x+1.8201, "G", 1.8669*x^4+4.5888*x^3+4.4977*x^2+2.5417*x+2.9667, "H", 9.682*x-3.7227),
         10^y
-    ));
-
-/** Layer thicknesses from Robertson SBT and SBT(Ic) profiles. Input: cpt table with depth in column 1, SBT in column 6, SBT(Ic) in column 9. */
-CPT_Robertson_layers = LAMBDA(cpt,
-    LET(
-        d, CHOOSECOLS(cpt, 1),
-        SBT, CHOOSECOLS(cpt, 6),
-        SBTn, CHOOSECOLS(cpt, 9),
-        SBTshifted, VSTACK(0, DROP(SBT, -1)),
-        n, COUNT(d),
-        dlast, HSTACK(INDEX(d, n), INDEX(SBT, n)),
-        dnlast, HSTACK(INDEX(d, n), INDEX(SBTn, n)),
-        dSBT, VSTACK(FILTER(HSTACK(d, SBT), SBT<>SBTshifted), dlast),
-        ds, CHOOSECOLS(dSBT, 1),
-        dshifted, VSTACK(0, DROP(ds, -1)),
-        h, ds-dshifted,
-        SBTnshifted, VSTACK(0, DROP(SBTn, -1)),
-        dSBTn, VSTACK(FILTER(HSTACK(d, SBTn), SBTn<>SBTnshifted), dnlast),
-        dns, CHOOSECOLS(dSBTn, 1),
-        dnshifted, VSTACK(0, DROP(dns, -1)),
-        hn, dns-dnshifted,
-        header, {"SBT thickness", "SBT", "SBTIc thickness", "SBTIc"},
-        hSBT, CHOOSECOLS(dSBT, 2),
-        hSBTn, CHOOSECOLS(dSBTn, 2),
-        VSTACK(header, HSTACK(h, hSBT, hn, hSBTn))
-    ));
-
-/** Robertson soil behaviour type for a CPT profile: {Qn, Fr, SBT, name, Ic, SBT(Ic), name}. Inputs: dqs (depth, qc, fs), pa, n exponent, g, gw, dw. */
-CPT_Robertson_SBT = LAMBDA(dqs, pa, n, g, gw, dw,
-    LET(
-        name, {"Sensitive fine-grained", "Clay - organic soil", "Clays: clay to silty clay", "Silt mixtures: clayey silt & silty clay", "Sand mixtures: silty sand to sandy silt", "Sands: clean sands to silty sands", "Dense sand to gravelly sand", "Stiff sand to clayey sand", "Stiff fine-grained", "NA"},
-        d, CHOOSECOLS(dqs, 1),
-        Q, CHOOSECOLS(dqs, 2),
-        F, CHOOSECOLS(dqs, 3),
-        sigt, g*d,
-        sige, sigt-gw*IF(d>dw, d-dw, 0),
-        Qn, (Q-sigt)/pa*(pa/sige)^n,
-        Fr, F/(Q-sigt)*100,
-        QR, HSTACK(Qn, Fr),
-        SBT, BYROW(QR, LAMBDA(A, CPT_Robertson_SBT_row(CHOOSECOLS(A, 1), CHOOSECOLS(A, 2)))),
-        SBTname, INDEX(name, 1, SBT),
-        Ic, SQRT((3.47-LOG(ABS(Qn)))^2+(1.22+IF(Fr>0, LOG(Fr), -4))^2),
-        SBTIc, ROUND(9.2-1.877*Ic, 0),
-        SBTnameIc, INDEX(name, 1, SBTIc),
-        HSTACK(QR, SBT, SBTname, Ic, SBTIc, SBTnameIc)
     ));
 
 /** Helper for CPT_Robertson_SBT: SBT zone (1–9, 0 = outside chart) for one point. Inputs: Qt_, Fr_ (%). */
@@ -1059,17 +943,6 @@ CPT_settlement_Iz = LAMBDA(z, B, D, L, qn, g,
         sm, g*zm,
         Im, 0.5+0.1*SQRT(qn/sm),
         (D<=z)*(z<zm)*(ID+(Im-ID)*(z-D)/(zm-D))+(zm<=z)*(z<=zl)*(Im-Im*(z-zm)/(zl-zm))
-    ));
-
-/** Perpendicular distances from point M {x, y} to the line through each segment of polyline pl. */
-distance_point_polyline = LAMBDA(M, pl,
-    LET(
-        A, DROP(pl, -1),
-        B, DROP(pl, 1),
-        AB, CHOOSECOLS(B-A, 1)^2+CHOOSECOLS(B-A, 2)^2,
-        AM, CHOOSECOLS(A-M, 1)^2+CHOOSECOLS(A-M, 2)^2,
-        ABAM, CHOOSECOLS(A-M, 1)*CHOOSECOLS(B-A, 1)+CHOOSECOLS(A-M, 2)*CHOOSECOLS(B-A, 2),
-        SQRT(AM-ABAM^2/AB)
     ));
 
 /** Bilinear interpolation in a 2-D table. Inputs: x, Y query; XY table with x values in row 1 and y values in column 1 (ascending). */
@@ -1147,23 +1020,6 @@ intersection_segment_polyline = LAMBDA(row,
         a_b, HSTACK(a, b),
         fab, IFERROR(FILTER(a_b, (CHOOSECOLS(a_b, 1)>=0)*(CHOOSECOLS(a_b, 1)<=1)*(CHOOSECOLS(a_b, 2)>=0)*(CHOOSECOLS(a_b, 2)<=1)), {0, 0}),
         CHOOSECOLS(fab, 2)
-    ));
-
-/** Intersection {x, y} of a log spiral (centre pt, radius rValue, angle phi) with segment AB_ by Newton iteration. */
-intersection_spiral_segment = LAMBDA(AB_, pt, rValue, phi, [x_], [iter_],
-    LET(
-        niter, 10,
-        iter, IF(ISOMITTED(iter_), 1, iter_),
-        ab, AB_-pt,
-        X, IF(ISOMITTED(x_), INDEX(ab, 1, 1), x_),
-        d, TAN(RADIANS(phi)),
-        S, (INDEX(ab, 2, 2)-INDEX(ab, 1, 2))/(INDEX(ab, 2, 1)-INDEX(ab, 1, 1)),
-        Y, INDEX(ab, 1, 2)+S*(X-INDEX(ab, 1, 1)),
-        f, LN(X^2+Y^2)-2*LN(rValue)+2*d*ATAN(Y/X),
-        df, 2*(X*(1+d*S)+Y*(S-d))/(X^2+Y^2),
-        xn, X-f/df,
-        yn, INDEX(ab, 1, 2)+S*(xn-INDEX(ab, 1, 1)),
-        IF(iter>niter, pt+HSTACK(xn, yn), intersection_spiral_segment(AB_, pt, rValue, phi, xn, iter+1))
     ));
 
 /** Broms lateral pile: ultimate load and mechanism for an embedded length L (a column of L gives one row per L: Pult, short, intermediate, long). Soil pressure ±pu, reversed below the rotation point; clay: undrained_strength > 0; sand: friction_angle, unit_weight. One L: {Pult; short; intermediate; long; mechanism; head moment; rotation or hinge depth; Mmax; depth of Mmax}. */
@@ -1425,9 +1281,6 @@ stepProfile = LAMBDA(x, y,
 /** Alias of stepProfile for SPT profiles. */
 SPT_stepProfile = LAMBDA(x, y, stepProfile(x, y));
 
-/** Alias of stepProfile for CPT profiles. */
-CPT_stepProfile = LAMBDA(x, y, stepProfile(x, y));
-
 /** Alias of stepProfile for pressuremeter profiles. */
 PMT_staircase   = LAMBDA(x, y, stepProfile(x, y));
 
@@ -1449,19 +1302,6 @@ polygon_area_centroid = LAMBDA(polygon,
         VSTACK(HSTACK("Centroid = ", Xc, Yc), HSTACK("Area = ", ABS(a), ""))
     ));
 
-/** TRUE if point (x, y) lies below exactly one edge of the polygon (xa, ya) — vertical ray test. */
-Polygon_inside = LAMBDA(x, y, xa, ya,
-    LET(
-        xd, DROP(xa, -1),
-        yd, DROP(ya, -1),
-        xas, DROP(xa, 1)-xd,
-        yas, DROP(ya, 1)-yd,
-        a, (x-xd)/xas,
-        b, yd+a*yas,
-        t, (a>=0)*(a<=1)*(b>=y)=1,
-        SUM(N(t))=1
-    ));
-
 /** Linear interpolation of y at X along a polyline (two columns), searching for the segment starting at or below X. Used for root finding. */
 polyline_subdivide = LAMBDA(X, polyline,
     LET(
@@ -1470,16 +1310,6 @@ polyline_subdivide = LAMBDA(X, polyline,
         i, XMATCH(X, Xa, -1),
         S, (INDEX(Ya, i+1)-INDEX(Ya, i))/(INDEX(Xa, i+1)-INDEX(Xa, i)),
         INDEX(Ya, i)+S*(X-INDEX(Xa, i))
-    ));
-
-/** Schmertmann strain influence factor at depth z. Inputs: Imax, B, za footing depth, optional BL_ (0 = square, 1 = strip). */
-settlement_Schmertman_factor = LAMBDA(z, Imax, B, za, [BL_],
-    LET(
-        BL, IF(ISOMITTED(BL_), 0, BL_),
-        I, 0.2-0.1*BL,
-        zb, za+B-B/2*BL,
-        zc, za+4*B-2*B*BL,
-        IFS(AND(za<=z, z<zb), I+(Imax-I)*(z-za)/(zb-za), AND(za<=z, z<=zc), Imax-Imax*(z-zb)/(zc-zb), TRUE, 0)
     ));
 
 /** Factor of safety of a circular slip in undrained clay (φ = 0) using sector geometry. Inputs: pline ground surface, center, radius, cu, unit weight, detail (any value for details). */
@@ -1529,25 +1359,6 @@ slope_circle_polyline = LAMBDA(pl, center, radius,
         centroid, INDEX(pac, 1, {2, 3}),
         area, INDEX(pac, 2, 2),
         VSTACK(HSTACK(centroid, ""), HSTACK(A, DEGREES(ta)), HSTACK(B, DEGREES(tb)), HSTACK(area, "", ""))
-    ));
-
-/** Factor of safety of a circular slip in undrained clay using polygon geometry. Inputs: pline, center, radius, cu, unit weight, detail (any value for details). */
-slope_circle_polyline_cohesive = LAMBDA(pline, center, radius, cu, unitweight, [detail],
-    LET(
-        X, slope_circle_polyline(pline, center, radius),
-        centroid, INDEX(X, 1, {1, 2}),
-        A, INDEX(X, 2, {1, 2}),
-        ta, RADIANS(INDEX(X, 2, 3)),
-        B, INDEX(X, 3, {1, 2}),
-        tb, RADIANS(INDEX(X, 3, 3)),
-        area, INDEX(X, 4, 1),
-        theta, ABS(ta-tb),
-        arclength, radius*theta,
-        resisting, cu*radius*arclength,
-        driving, area*unitweight*ABS(INDEX(centroid-center, 1)),
-        FS, resisting/driving,
-        details, VSTACK(HSTACK(FS, ""), HSTACK(area, arclength), centroid, A, B),
-        IF(ISOMITTED(detail), FS, details)
     ));
 
 /** Friction circle method (c–φ soil): factor of safety and force polygon (labelled table). Inputs: pline, pt circle centre, rValue radius, coh, phi, g, opt_ (any value: alternative Taylor factor). */
@@ -1696,14 +1507,6 @@ slope_slices_plot = LAMBDA(pline, center, radius, n,
 /** Alias of SPT_correction_depth: overburden correction CN, capped at 2. */
 SPT_depthCorrection = LAMBDA(s, SPT_correction_depth(s));
 
-/** Friction angle (deg) from SPT N. Optional spa_ = σ'v/pa (default 1), author_: peck (default), schmertman, hatanaka. */
-SPT_frictionAngle = LAMBDA(N, [spa_], [author_],
-    LET(
-        author, IF(ISOMITTED(author_), "peck", author_),
-        spa, IF(ISOMITTED(spa_), 1, spa_),
-        SWITCH(LOWER(author), "peck", 27.1+0.3*N-0.00054*N^2, "schmertman", DEGREES(ATAN((N/(12.2+20.3*spa))^0.34)), "hatanaka", SQRT(20*N)+20)
-    ));
-
 /** Staircase table: each x repeated twice with y shifted one row, for step plots. Inputs: x, y columns. */
 Step_table = LAMBDA(x, y,
     LET(
@@ -1711,22 +1514,6 @@ Step_table = LAMBDA(x, y,
         x_extended, INDEX(x, INT((SEQUENCE(2*n, 1, 1, 1)+1)/2)),
         y_extended, INDEX(y, INT((SEQUENCE(2*n, 1, 0, 1)+1)/2)),
         HSTACK(x_extended, y_extended)
-    ));
-
-/** Intersections {x, y} of a closed polygon with the line through M at angle t (radians). Returns {0, 0} if none. */
-intersection_polygon_line_slope = LAMBDA(polyline, M, t,
-    LET(
-        pline, VSTACK(UNIQUE(polyline), TAKE(polyline, 1)),
-        ptA, DROP(pline, -1),
-        ptB, DROP(pline, 1),
-        AB, ptB-ptA,
-        AM, M-ptA,
-        N, HSTACK(COS(t), SIN(t)),
-        det, INDEX(N, 1)*CHOOSECOLS(AB, 2)-INDEX(N, 2)*CHOOSECOLS(AB, 1),
-        a, IF(det<>0, (INDEX(N, 1)*CHOOSECOLS(AM, 2)-INDEX(N, 2)*CHOOSECOLS(AM, 1))/det, 0),
-        b, IF(det<>0, (a>=0)*(a<=1)*(CHOOSECOLS(AB, 1)*CHOOSECOLS(AM, 2)-CHOOSECOLS(AB, 2)*CHOOSECOLS(AM, 1))/det, 0),
-        bu, UNIQUE(FILTER(b, b<>0)),
-        IFERROR(M+bu*N, HSTACK(0, 0))
     ));
 
 // Sources: Axial_Piles_2024.xlsx, Bearing_CPT_2024.xlsx, Bearing_PMT_2024.xlsx, Bearing_SPT_2024.xlsx, CPT_settlement_2024.xlsx, PMT_settlement_2025.xlsx, Sieve_Examples_2024.xlsx
@@ -1847,28 +1634,6 @@ pile_capacity_PMT_LCPC = LAMBDA(z_pl_sv_soil, a, p, L, pile,
     ));
 
 // Sources: Axial_Piles_2024.xlsx
-/** Meyerhof SPT pile capacity: ultimate, shaft, tip, average N along shaft and at tip. Inputs: zN (depth, N), pa, a tip area, p perimeter, L, disp (any value = displacement pile). */
-pile_capacity_SPT_Meyerhof = LAMBDA(zN, pa, a, p, L, [disp],
-    LET(
-        z_, CHOOSECOLS(zN, 1),
-        N_, CHOOSECOLS(zN, 2),
-        B, 4*a/p,
-        Dt, 13*B,
-        Lt, L-10*B,
-        Lb, Lt+Dt,
-        z, SORT(UNIQUE(VSTACK(z_, L, Lt, Lb))),
-        N, Interpolate(z, z_, N_),
-        zd, DROP(z, 1),
-        dz, zd-DROP(z, -1),
-        Na, (DROP(N, 1)+DROP(N, -1))/2,
-        Ns, SUM(FILTER(Na*dz, zd<=L)),
-        Qs, IF(ISOMITTED(disp), 1, 2)/100*pa*Ns*p,
-        Nt, SUM(FILTER(Na*dz, (zd>=Lt)*(zd<=Lb))),
-        Qt, IF(L/B<10, 0.4*L/B, 4)*pa*Nt/Dt*a,
-        label, {"Pile ultimate capacity =";"Shaft capacity =";"Tip ultimate capacity =";"Average N along shaft =";"Average N around tip ="},
-        HSTACK(label, VSTACK(Qt+Qs, Qs, Qt, Ns/L, Nt/Dt))
-    ));
-
 // Sources: Axial_Piles_2024.xlsx
 /** Shaft capacity by the λ method: capacity, λ, average Su and σ'v. Inputs: table (z, Su, σ'v), p perimeter, L (m, or ft if ft is supplied). */
 pile_shaft_lambda = LAMBDA(z_Su_sv, p, L, [ft],
@@ -1896,9 +1661,6 @@ pile_shaft_lambda = LAMBDA(z_Su_sv, p, L, [ft],
 PMT_shaftFriction = LAMBDA(pl, i, IFS(i=1, Interpolate(pl, {0.2, 0.4, 1, 1.4, 5}, {0, 0.018, 0.035, 0.037, 0.04}), i=2, Interpolate(pl, {0.2, 0.6, 1, 1.4, 1.7, 5}, {0, 0.04, 0.06, 0.07, 0.08, 0.08}), i=3, Interpolate(pl, {0.2, 0.8, 1.7, 2, 2.4, 5}, {0, 0.07, 0.11, 0.118, 0.12, 0.12}), i=4, Interpolate(pl, {0.2, 1, 1.4, 1.8, 2.2, 2.6, 3, 5}, {0, 0.09, 0.117, 0.135, 0.15, 0.158, 0.16, 0.16}), i=5, Interpolate(pl, {0.2, 1.6, 5}, {0, 0.16, 0.26}), i=6, Interpolate(pl, {0, 1.4, 5}, {0.04, 0.18, 0.3}), i=7, Interpolate(pl, {0, 2.6}, {0.04, 0.3}), TRUE, 0));
 
 // Sources: Bearing_CPT_2024.xlsx, Bearing_PMT_2024.xlsx, Bearing_SPT_2024.xlsx, CPT_settlement_2024.xlsx, PMT_settlement_2025.xlsx
-/** LCPC unit shaft friction (MPa) from limit pressure pl (MPa) on curve "q1" … "q7". */
-PMT_pile_shaftFriction = LAMBDA(pl, classi, SWITCH(LOWER(classi), "q1", Interpolate(pl, {0.2, 0.4, 1, 1.4, 5}, {0, 0.018, 0.035, 0.037, 0.04}), "q2", Interpolate(pl, {0.2, 0.6, 1, 1.4, 1.7, 5}, {0, 0.04, 0.06, 0.07, 0.08, 0.08}), "q3", Interpolate(pl, {0.2, 0.8, 1.7, 2, 2.4, 5}, {0, 0.07, 0.11, 0.118, 0.12, 0.12}), "q4", Interpolate(pl, {0.2, 1, 1.4, 1.8, 2.2, 2.6, 3, 5}, {0, 0.09, 0.117, 0.135, 0.15, 0.158, 0.16, 0.16}), "q5", Interpolate(pl, {0.2, 1.6, 5}, {0, 0.16, 0.26}), "q6", Interpolate(pl, {0, 1.4, 5}, {0.04, 0.18, 0.3}), "q7", Interpolate(pl, {0, 2.6, 5}, {0.04, 0.3, 0.3})));
-
 // Sources: Bearing_CPT_2024.xlsx, Bearing_PMT_2024.xlsx, Bearing_SPT_2024.xlsx, CPT_settlement_2024.xlsx, PMT_settlement_2025.xlsx
 /** Ménard shape coefficients λc, λd for L/B. opt_: "v" = λc, "d" = λd, omitted = {λc; λd}. Returns 0 if L/B < 1. */
 PMT_settlement_lambda = LAMBDA(LB, [opt_],
@@ -2012,10 +1774,6 @@ shearMoment = LAMBDA(d, p, k,
         M, VSTACK(0, SCAN(0, DROP(V, -1)*h + h^2*(2*qa + qb)/6, LAMBDA(a, v, a + v))),
         HSTACK(x, q, V, M)
     ));
-
-/** Shear and moment diagram without header (depth, pressure, shear, moment). Inputs: d, p columns, optional n subdivisions (default 20). */
-beam = LAMBDA(d, p, [n],
-    shearMoment(d, p, IF(ISOMITTED(n), 20, n)));
 
 /** Splits a {depth, pressure} table at depth zi (two rows, so a concentrated load can jump there). No change if zi is at the top or bottom. */
 insert_node = LAMBDA(table, zi,
@@ -2140,9 +1898,6 @@ water_density = LAMBDA(temperature,0.000000036052*temperature^3-0.0000075123*tem
 
 /** Water dynamic viscosity (g/(cm s)) from temperature in degrees Celsius; cubic fit from the hydrometer example. */
 water_viscosity = LAMBDA(temperature,-0.00000010169*temperature^3+0.000011148*temperature^2-0.00056844*temperature+0.017772);
-
-/** The 3 terms {c·Nc·sc·dc; q·Nq·sq·dq; ½γB'Nγsγdγ}, same arguments as bearing_capacity. Their sum = q_ult for a vertical load. */
-bearing_terms = LAMBDA(author,phi,coh,q,gam,B,[L],[D],[eB],[eL],[use],LET(L_,IF(ISOMITTED(L),0,L),D_,IF(ISOMITTED(D),0,D),eB_,IF(ISOMITTED(eB),0,eB),eL_,IF(ISOMITTED(eL),0,eL),u,IF(ISOMITTED(use),"sdi",IF(use=0,"sdi",LOWER(use))),bearing_capacity(author,phi,coh,q,gam,B,L_,D_,eB_,eL_,u,2)));
 
 /** Effective footing {B'; L'; A'; B'/L'} with B' = B-2eB, L' = L-2eL. L omitted or 0 = strip (A' = B' per m). */
 bearing_effective = LAMBDA(B,[L],[eB],[eL],LET(L_,IF(ISOMITTED(L),0,L),eB_,IF(ISOMITTED(eB),0,eB),eL_,IF(ISOMITTED(eL),0,eL),bE,B-2*eB_,lE,IF(L_=0,0,L_-2*eL_),Bp,IF(lE=0,bE,MIN(bE,lE)),Lp,IF(lE=0,0,MAX(bE,lE)),VSTACK(Bp,Lp,Bp*IF(Lp=0,1,Lp),IF(Lp=0,0,Bp/Lp))));
@@ -2439,10 +2194,6 @@ ASTM_tree_chart = LAMBDA(trees,symbol,name,LET(tree,IFS(symbol="Pt",0,LEFT(symbo
 
 /** Average of each row of a range or array, across its columns: returns one value per row. Empty cells are ignored, as in AVERAGE. */
 average_by_row = LAMBDA(array,BYROW(array,LAMBDA(rw,AVERAGE(rw))));
-
-/** Minimum of each row of an array (spills one value per row). Error and text cells are ignored; a row with no numbers returns #N/A. */
-min_by_row = LAMBDA(array,
-    BYROW(array,LAMBDA(rw,LET(vals,IFERROR(rw,""),IF(COUNT(vals)=0,NA(),MIN(vals))))));
 
 /** Chord of fixed length span slid along x (n_pos positions, 200 by default): {start; y at start; y at end} for each position, y interpolated between the points. */
 chord_profile = LAMBDA(x,y,span,[n_pos],LET(n_g,IF(ISOMITTED(n_pos),200,n_pos),g,MIN(x)+(MAX(x)-span-MIN(x))*(SEQUENCE(n_g)-1)/(n_g-1),lo,MAP(g,LAMBDA(v,interpolate(v,x,y))),hi,MAP(g,LAMBDA(v,interpolate(v+span,x,y))),HSTACK(g,lo,hi)));

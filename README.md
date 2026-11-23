@@ -14,7 +14,7 @@ The textbook explains the teaching workbooks.
 
 The updater reads `docs/library/current.json` and verifies the version and
 SHA256 of its published library snapshot. It does not fetch the development
-Gist. Current published version: 0.43 (2026-11-23); earlier snapshots are kept under `docs/library/releases/`, and a frozen copy of each release page under `docs/releases/`. Native Excel
+Gist. Current published version: 0.44 (2026-11-23); earlier snapshots are kept under `docs/library/releases/`, and a frozen copy of each release page under `docs/releases/`. Native Excel
 numerical and iterative-tool release validation remains pending.
 
 Development tools, candidate testing and future release approval are maintained
@@ -36,6 +36,8 @@ Version 0.23 removes `bearing_inclinationFactors`; `bearing_capacity_inclined(..
 Version 0.24 adds nine mse_ functions for mechanically stabilized earth walls: earth pressure coefficient Kr (Rankine, AASHTO/FHWA simplified, coherent gravity), active zone (Rankine or bilinear), pullout factor F*, internal and external stability tables for ASD or LRFD, chart data, and a result reader. No existing function changed.
 
 Version 0.25 adds 13 soil-laboratory functions and the separate laboratory page geolabXL 0.1. No existing function changed.
+
+Version 0.44 removes 21 functions that no course workbook calls and geolabXL does not use.
 
 Version 0.43 reduces the Broms lateral-pile functions to three, for clay and sand: `lateralpile_capacity`, `lateralpile_reaction`, `lateralpile_profile` (helper `lateralpile_soil_resistance`); design by Goal Seek. `shear_moment_profile` replaces `pressure_shear_moment` and `pressure_shear_moment_anchor`. The twelve `lateralpile_Broms_…` functions and `lateralpile_integrate` are removed; workbooks that still call them keep their existing copy.
 

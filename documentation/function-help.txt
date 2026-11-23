@@ -46,11 +46,6 @@ phi: Friction angle φ (degrees)
 author_: Method: "terzaghi", "prandtl", "meyerhof", "hansen", "vesic" or "ec7"
 returns: Column {Nc; Nq; Nγ}.
 
-[bearing_Nq]
-Phi: Friction angle φ (degrees)
-author_: Method: "terzaghi", "prandtl", "meyerhof", "hansen", "vesic" or "ec7"
-returns: Nq (dimensionless).
-
 [bearing_shapeFactors]
 BL: Effective width/length ratio; 0 represents a strip footing
 phi: Friction angle in degrees
@@ -232,11 +227,6 @@ x: Horizontal offset from the load (m)
 y: Depth (m)
 returns: Row {label, σx, σy, τxy} per unit line load; multiply by the load (kN/m).
 
-[elastic_lineload_horizontal]
-x: Horizontal offset from the load (m)
-y: Depth (m)
-returns: Row {label, σx, σy, τxy} per unit horizontal line load.
-
 [elastic_Newmark_factor]
 m: Ratio B/z (rectangle side over depth)
 n: Ratio L/z (other side over depth)
@@ -306,12 +296,6 @@ polygon: Polygon vertices (two columns x, y)
 pt: Ray origin {x, y}
 t: Ray angle (radians)
 returns: Sorted distances to the boundary.
-
-[minimum]
-A: Lower bound of the search interval
-B: Upper bound
-iter_: Leave empty (internal counter)
-returns: x of the minimum of x³ + 5x² − 10x (teaching example of golden-section search).
 
 [polygon_centroidArea]
 polygon: Vertices (two columns x, y); the first vertex may be repeated at the end
@@ -432,12 +416,6 @@ waterTableDepth: Depth of the water table below the ground surface (m)
 unitWeight: Unit weight of water, optional, default 9.81 kN/m³
 returns: Pore water pressure u (kPa); 0 above the water table.
 
-[elastic_stripload_xy]
-B: Full width of the strip (m)
-X: Horizontal offset from the strip centre (m)
-Y: Depth (m)
-returns: Row {label, σx/q, σy/q, τxy/q} (retaining-wall order).
-
 [circle]
 pt: Centre {x, y}
 rValue: Radius
@@ -487,19 +465,6 @@ g: Unit weight γ (consistent with qc and z)
 author_: "robertson", "kulhawy", "ricceri" or "lee"
 returns: Friction angle φ (degrees).
 
-[CPT_Olsen_layers]
-cpt: Output table of CPT_Olsen_SCN with depth in column 1 and SCN in column 6
-returns: Header + layer thicknesses with SCN + 3.
-
-[CPT_Olsen_SCN]
-dqs: Three-column table {depth, qc, fs}
-pa: Atmospheric pressure (same unit as qc)
-n: Stress exponent for normalization
-g: Total unit weight of the soil
-gw: Unit weight of water
-dw: Depth of the water table
-returns: Table {Qn, Fr (%), SCN, soil name}, one row per depth.
-
 [CPT_Olsen_SCN_row]
 Qt: Normalized tip resistance
 Fr: Friction ratio (%)
@@ -509,19 +474,6 @@ returns: Zone index 1–7 (helper for CPT_Olsen_SCN).
 x_: Friction ratio Fr (%)
 sel: Boundary curve letter "A" … "H"
 returns: Qt on that boundary (to draw the chart).
-
-[CPT_Robertson_layers]
-cpt: Output table of CPT_Robertson_SBT (depth in column 1, SBT in column 6, SBT(Ic) in column 9)
-returns: Layer thicknesses for SBT and SBT(Ic).
-
-[CPT_Robertson_SBT]
-dqs: Three-column table {depth, qc, fs}
-pa: Atmospheric pressure (same unit as qc)
-n: Stress exponent for normalization
-g: Total unit weight of the soil
-gw: Unit weight of water
-dw: Depth of the water table
-returns: Table {Qn, Fr, SBT, name, Ic, SBT(Ic), name}, one row per depth.
 
 [CPT_Robertson_SBT_row]
 Qt_: Normalized tip resistance
@@ -547,11 +499,6 @@ qn: Net applied pressure
 g: Unit weight above footing level
 returns: Schmertmann strain influence factor Iz at each depth.
 
-[distance_point_polyline]
-M: Point {x, y}
-pl: Polyline vertices (two columns x, y)
-returns: Distance from M to the line through each segment.
-
 [interpolate_table]
 x: Value along the first row of the table
 Y: Value along the first column of the table
@@ -574,15 +521,6 @@ returns: Rows {segment parameter, x, y}.
 [intersection_segment_polyline]
 row: Flattened row: segment end points, then the polyline coordinates
 returns: Segment parameter of the intersection (helper).
-
-[intersection_spiral_segment]
-AB_: Segment end points (2 rows × 2 columns)
-pt: Spiral centre {x, y}
-rValue: Spiral initial radius
-phi: Friction angle φ of the spiral (degrees)
-x_: Optional starting guess
-iter_: Leave empty (internal counter)
-returns: Intersection point {x, y} (Newton iteration).
 
 [logSpiral]
 pt: Centre {x, y}
@@ -686,11 +624,6 @@ x: Column of depths
 y: Column of N values
 returns: Two columns for a step plot (plotting tool, not an SPT correction).
 
-[CPT_stepProfile]
-x: Column of depths
-y: Column of CPT values
-returns: Two columns for a step plot.
-
 [PMT_staircase]
 x: Column of depths
 y: Column of pressuremeter values
@@ -700,25 +633,10 @@ returns: Two columns for a step plot.
 polygon: Vertices (two columns x, y); the first vertex may be repeated at the end
 returns: 2 × 3 table {"Centroid =", xc, yc; "Area =", A, ""}.
 
-[Polygon_inside]
-x: x of the point
-y: y of the point
-xa: Column of polygon x coordinates
-ya: Column of polygon y coordinates
-returns: TRUE if the point lies below exactly one polygon edge (vertical-ray test).
-
 [polyline_subdivide]
 X: x value
 polyline: Polyline vertices (two columns x, y)
 returns: y at X by linear interpolation along the polyline.
-
-[settlement_Schmertman_factor]
-z: Depth (m)
-Imax: Peak strain influence factor Izp
-B: Footing width (m)
-za: Depth of the footing base (m)
-BL_: Optional shape: 0 = square/axisymmetric (default), 1 = strip
-returns: Strain influence factor Iz at z.
 
 [slope_circle_cohesive]
 pline: Ground surface polyline (two columns x, y)
@@ -734,15 +652,6 @@ pl: Ground surface polyline (two columns x, y)
 center: Circle centre {x, y}
 radius: Circle radius
 returns: Centroid, entry/exit points and angles and area of the sliding mass.
-
-[slope_circle_polyline_cohesive]
-pline: Ground surface polyline (two columns x, y)
-center: Circle centre {x, y}
-radius: Circle radius (m)
-cu: Undrained shear strength (kPa)
-unitweight: Unit weight (kN/m³)
-detail: Optional: any value returns the details table
-returns: Factor of safety (or details) using polygon geometry.
 
 [slope_friction_circle]
 pline: Ground surface polyline (two columns x, y)
@@ -826,23 +735,11 @@ notes: Uses the same slice boundaries as slope_slices, so the chart shows exactl
 s: Effective vertical stress σ'v (kPa)
 returns: Overburden correction CN, at most 2.
 
-[SPT_frictionAngle]
-N: SPT blow count N
-spa_: Ratio σ'v/pa, optional, default 1
-author_: "peck" (default), "schmertman" or "hatanaka"
-returns: Friction angle φ (degrees).
-
 [Step_table]
 x: Column of x values
 y: Column of y values
 returns: Staircase table for a step plot.
 notes: The first row uses the first y value (the LAMBDA uses INDEX(y, 0)).
-
-[intersection_polygon_line_slope]
-polyline: Closed polygon (two columns x, y)
-M: Point {x, y} on the line
-t: Line angle (radians)
-returns: Intersections {x, y}; {0, 0} if none.
 
 [pile_capacity_alpha]
 zSu: Two-column table {depth (m), Su (kPa)}
@@ -879,15 +776,6 @@ L: Pile length (m)
 pile: Pile installation type
 returns: Labelled column {ultimate; shaft; tip}.
 
-[pile_capacity_SPT_Meyerhof]
-zN: Two-column table {depth (m), N}
-pa: Atmospheric pressure (kPa)
-a: Pile tip area (m²)
-p: Pile perimeter (m)
-L: Pile length (m)
-disp: Optional: any value = displacement (driven) pile
-returns: Labelled table: ultimate, shaft, tip, average N along the shaft and at the tip.
-
 [pile_shaft_lambda]
 z_Su_sv: Table {depth, Su, σ'v}
 p: Pile perimeter
@@ -898,11 +786,6 @@ returns: Labelled table: shaft capacity, λ, average Su and σ'v.
 [PMT_shaftFriction]
 pl: Limit pressure pl (MPa); accepts a column
 i: LCPC curve number 1–7
-returns: Unit shaft friction qs (MPa).
-
-[PMT_pile_shaftFriction]
-pl: Limit pressure pl (MPa)
-classi: Curve "q1" … "q7"
 returns: Unit shaft friction qs (MPa).
 
 [PMT_settlement_lambda]
@@ -1014,12 +897,6 @@ d: Column of depths (m)
 p: Column of pressures (kPa)
 k: Subdivisions per segment
 returns: Columns {depth, pressure, shear, moment}.
-
-[beam]
-d: Column of depths (m)
-p: Column of pressures (kPa)
-n: Subdivisions per segment, optional, default 20
-returns: Columns {depth, pressure, shear, moment}, no header.
 
 [insert_node]
 table: Two columns {depth, pressure}
@@ -1288,21 +1165,6 @@ notes: Evaluates 3.6052e-8*T^3 - 7.5123e-6*T^2 + 5.2019e-5*T + 0.99991. Multiply
 temperature: Water temperature in degrees Celsius
 returns: Water dynamic viscosity in g/(cm*s), equivalently poise, from the cubic fit supplied in the Hydrometer example workbook.
 notes: Evaluates -1.0169e-7*T^3 + 1.1148e-5*T^2 - 5.6844e-4*T + 0.017772. Multiply by 0.1 for Pa*s. This is dynamic viscosity, not kinematic viscosity. The source table contains 4 degrees Celsius and 16 through 30 degrees Celsius; do not assume accuracy beyond the calibration data.
-
-[bearing_terms]
-author: Bearing method name
-phi: Soil friction angle in degrees
-coh: Cohesion in stress units
-q: Effective surcharge at foundation level
-gam: Soil unit weight consistent with the dimensions
-B: Original footing width
-L: Optional footing length; omitted or 0 means strip
-D: Optional embedment depth, default 0
-eB: Optional eccentricity across B, default 0
-eL: Optional eccentricity across L, default 0
-use: Optional shape/depth factor selector, default "sdi"
-returns: Three-row vector {c*Nc*sc*dc; q*Nq*sq*dq; 0.5*gam*B′*Nγ*sγ*dγ}. The sum is the vertical ultimate bearing pressure.
-notes: Calls bearing_capacity with out=2. Use the same units and effective-dimension assumptions as bearing_capacity.
 
 [bearing_effective]
 B: Original footing width
@@ -1598,10 +1460,6 @@ trees: Table of the decision trees of ASTM D2487 (sheet of the classification wo
 symbol: Group symbol of the soil, e.g. CL or SW-SM
 name: Group name of the soil
 returns: Points (x, y) of the path of the soil through the decision tree, for a chart.
-
-[min_by_row]
-array: Range or array; the minimum is taken across the columns of each row
-returns: Column with the minimum of each row. Errors (such as #N/A) and text are ignored; a row with no number returns #N/A.
 
 [average_by_row]
 array: Block of numbers, one test per row
