@@ -1,4 +1,4 @@
-// GeoEXCEL version 0.44 — complete consolidated named-LAMBDA library (documented)
+// GeoEXCEL version 0.45 — complete consolidated named-LAMBDA library (documented)
 // Module name: GeoEXCEL
 // Paste this entire file into the GeoEXCEL module in Excel Labs.
 // Local names use underscores. Worksheet example: =GeoEXCEL.water_pressure(3, 2)
@@ -113,9 +113,37 @@
 //                    arguments); local names r and c renamed in loading_branch, curve_stiffness and consolidation_chord.
 // 0.44 (2026-11-23): clean-up: removed 21 functions that no course workbook calls, directly or through another function,
 //                    and that geolabXL does not use: beam, bearing_Nq, bearing_terms, CPT_Olsen_layers, CPT_Olsen_SCN, CPT_Robertson_layers, CPT_Robertson_SBT, CPT_stepProfile, distance_point_polyline, elastic_lineload_horizontal, elastic_stripload_xy, intersection_polygon_line_slope, intersection_spiral_segment, min_by_row, minimum, pile_capacity_SPT_Meyerhof, PMT_pile_shaftFriction, Polygon_inside, settlement_Schmertman_factor, slope_circle_polyline_cohesive, SPT_frictionAngle.
+// 0.45 (2026-11-28): functions from the course workbooks added: stress_principal, stress_normal_shear, atan2d;
+//                    geostatic soil_* family, total_stress_profile, depth_doubled, depth_from_elevation; eight sheetpile_*
+//                    functions and maximum_amplitude; reliability functions (block_*, hlrf_step, lognormal_*, beta_lognormal,
+//                    phi_fit, phi_calibration); strain_element, strain_face_element, strain_vector_plot; stress_Mohr_Coulomb;
+//                    min_by_row, max_by_row, average_between, map_rows, rectangle_points, wall_plot_data.
+//                    Stress_Mohr, stress_Mohr_pole, stress_Mohr_failure, Rankine_stress take the Stress2024 versions
+//                    (descriptive argument names, same order; orientations wrapped to (-90, 90]; stress_Mohr_pole takes an
+//                    optional orientation_b). stress_Mohrcircle takes optional number_of_points and upper_half (replaces
+//                    circle.Mohr). pile_sidefriction_lambda uses the 45-point power-law fit of Axial_Piles_2024.
+//                    Shared code (same results, checked in tests/refactor045): new unit_weight_water (9.81 default in
+//                    11 functions), integrate_trapezoid (pile shaft and tip integrals, seepage_segstats), Rankine_Ka (with
+//                    Rankine_Kp in the bearing, pile tip, MSE, Coulomb and sheet-pile functions), PMT_bearing (Menard and
+//                    Eurocode), triaxial_table. pile_tip_Meyerhof/vesic call their factor functions; pile_shaft_alpha and
+//                    pile_capacity_alpha call pile_sidefriction_alpha; slope_friction_FS calls slope_friction_circle_fct;
+//                    pipette_grain_size and sedimentation_diameter call hydrometer_grainSize; stress_Mohr_failure and
+//                    stress_Mohr_pole find the pole with Stress_Mohr; the seepage stencils relax with seepage_relax
+//                    (a negative w now keeps the node, as in seepage_relax). soil_weight_volume: argument unit_weight_water
+//                    renamed water_unit_weight (same position).
+//                    lateralpile_reaction: depth tests wrapped in AND() so the profile spills when the capacity
+//                    depths come back as 1x1 arrays (fix from Lateral_piles.xlsx; 0.44 returned #N/A there).
+//                    pile_shaft_lambda calls pile_sidefriction_lambda (power-law fit) instead of the old correlation
+//                    0.091 + 23.37 (L_ft + 27.05)^-1.227; shaft capacities change.
 
 /** Library version and release date, as text. Use =GeoEXCEL.version() to check which version is installed. */
-version = LAMBDA("GeoEXCEL 0.44 (2026-11-23)");
+version = LAMBDA("GeoEXCEL 0.45 (2026-11-28)");
+
+/** Angle in degrees of the point (x, y), like ATAN2 but with y first. */
+atan2d = LAMBDA(y,x,DEGREES(ATAN2(x,y)));
+
+/** Average of the values whose depth lies strictly between depth_top and depth_bottom. */
+average_between = LAMBDA(depth,values,depth_top,depth_bottom,AVERAGEIFS(values,depth,">"&depth_top,depth,"<"&depth_bottom));
 
 /** q_ult (kPa) for vertical loads: (author, phi, coh, q, gam, B, [L], [D], [eB], [eL], [use], [out]). Omitted/0 = off. use: "sdi" default, "s" = no depth factors. out 1 = table, 2 = 3 terms. Inclined loads: bearing_capacity_inclined. */
 bearing_capacity = LAMBDA(author,phi,coh,q,gam,B,[L],[D],[eB],[eL],[use],[out],LET(L_,IF(ISOMITTED(L),0,L),D_,IF(ISOMITTED(D),0,D),eB_,IF(ISOMITTED(eB),0,eB),eL_,IF(ISOMITTED(eL),0,eL),u,IF(ISOMITTED(use),"sdi",IF(use=0,"sdi",LOWER(use))),o,IF(ISOMITTED(out),0,out),g,bearing_effective(B,L_,eB_,eL_),Bp,INDEX(g,1),BL,INDEX(g,4),one,{1;1;1},N,bearing_factors(phi,author),s,IF(ISNUMBER(SEARCH("s",u)),bearing_shapeFactors(BL,phi,author),one),d,IF(ISNUMBER(SEARCH("d",u)),bearing_depthFactors(D_/B,phi,author),one),ld,VSTACK(coh,q,gam*Bp/2),t,N*s*d*ld,SWITCH(o,0,SUM(t),2,t,VSTACK(HSTACK("term","N","s","d","load","q_i"),HSTACK({"c";"q";"γ"},N,s,d,ld,t),HSTACK("q_ult","","","","",SUM(t))))));
@@ -126,8 +154,8 @@ bearing_depthFactors = LAMBDA(DB, phi, author,
         authors, {"terzaghi", "prandtl", "meyerhof", "hansen", "vesic", "ec7"},
         f, RADIANS(phi),
         a, IFERROR(XMATCH(LOWER(author), authors, 1), 0),
-        dq, SWITCH(a, 3, IF(phi<10, 1, 1+0.1*DB*TAN(PI()/4+f/2)), 4, 1+2*IF(DB>1, ATAN(DB), DB)*TAN(f)*(1-SIN(f))^2, 5, 1+2*IF(DB>1, ATAN(DB), DB)*TAN(f)*(1-SIN(f))^2, 1),
-        dc, SWITCH(a, 3, 1+0.2*DB*TAN(PI()/4+f/2), 4, 1+0.4*IF(DB>1, ATAN(DB), DB), 5, 1+0.4*IF(DB>1, ATAN(DB), DB), 1),
+        dq, SWITCH(a, 3, IF(phi<10, 1, 1+0.1*DB*SQRT(Rankine_Kp(phi))), 4, 1+2*IF(DB>1, ATAN(DB), DB)*TAN(f)*(1-SIN(f))^2, 5, 1+2*IF(DB>1, ATAN(DB), DB)*TAN(f)*(1-SIN(f))^2, 1),
+        dc, SWITCH(a, 3, 1+0.2*DB*SQRT(Rankine_Kp(phi)), 4, 1+0.4*IF(DB>1, ATAN(DB), DB), 5, 1+0.4*IF(DB>1, ATAN(DB), DB), 1),
         dg, SWITCH(a, 3, dq, 1),
         VSTACK(dc, dq, dg)
     ));
@@ -138,14 +166,14 @@ bearing_factors = LAMBDA(phi, author_,
         authors, {"terzaghi", "prandtl", "meyerhof", "hansen", "vesic", "ec7"},
         f, RADIANS(phi),
         a, IFERROR(XMATCH(LOWER(author_), authors, 1), 0),
-        Nq, IFS(a=1, EXP((3*PI()/2-f)*TAN(f))/2/COS(PI()/4+f/2)^2, a>1, EXP(PI()*TAN(f))*TAN(PI()/4+f/2)^2, TRUE, 0),
+        Nq, IFS(a=1, EXP((3*PI()/2-f)*TAN(f))/2/COS(PI()/4+f/2)^2, a>1, EXP(PI()*TAN(f))*Rankine_Kp(phi), TRUE, 0),
         Nc, IFS(AND(a=1, phi=0), 1+3*PI()/2, AND(a>1, phi=0), 2+PI(), TRUE, (Nq-1)/TAN(f)),
         Ng, SWITCH(a, 1, 2*(Nq+1)*TAN(f)/(1+0.4*SIN(f)), 2, 0, 3, (Nq-1)*TAN(1.4*f), 4, 1.5*(Nq-1)*TAN(f), 5, 2*(Nq+1)*TAN(f), 6, 2*(Nq-1)*TAN(f), 0, "Error"),
         VSTACK(Nc, Nq, Ng)
     ));
 
 /** Shape factors {sc; sq; sγ}: (BL, phi, author, [opt_]). BL = B/L, 0 = strip. opt_ given = Terzaghi circular sγ = 0.6. */
-bearing_shapeFactors = LAMBDA(BL,phi,author,[opt_],LET(opt,ISOMITTED(opt_),authors,{"terzaghi","prandtl","meyerhof","hansen","vesic","ec7"},f,RADIANS(phi),auth,IFERROR(XMATCH(LOWER(author),authors,1),0),Ns,bearing_factors(phi,author),Nc,INDEX(Ns,1),Nq,INDEX(Ns,2),Kp,TAN(PI()/4+f/2)^2,sq,SWITCH(auth,3,IF(phi<10,1,1+0.1*BL*Kp),4,1+BL*SIN(f),5,1+BL*TAN(f),6,1+BL*SIN(f),1),sc,SWITCH(auth,1,1+0.3*BL,3,1+0.2*BL*Kp,4,IF(phi=0,1+0.2*BL,1+BL*Nq/Nc),5,IF(phi=0,1+0.2*BL,1+BL*Nq/Nc),6,IF(phi=0,1+0.2*BL,(sq*Nq-1)/(Nq-1)),1),sg,SWITCH(auth,1,IF(NOT(opt),0.6,1-0.2*BL),3,sq,4,MAX(0.6,1-0.4*BL),5,MAX(0.6,1-0.4*BL),6,1-0.3*BL,1),VSTACK(sc,sq,sg)));
+bearing_shapeFactors = LAMBDA(BL,phi,author,[opt_],LET(opt,ISOMITTED(opt_),authors,{"terzaghi","prandtl","meyerhof","hansen","vesic","ec7"},f,RADIANS(phi),auth,IFERROR(XMATCH(LOWER(author),authors,1),0),Ns,bearing_factors(phi,author),Nc,INDEX(Ns,1),Nq,INDEX(Ns,2),Kp,Rankine_Kp(phi),sq,SWITCH(auth,3,IF(phi<10,1,1+0.1*BL*Kp),4,1+BL*SIN(f),5,1+BL*TAN(f),6,1+BL*SIN(f),1),sc,SWITCH(auth,1,1+0.3*BL,3,1+0.2*BL*Kp,4,IF(phi=0,1+0.2*BL,1+BL*Nq/Nc),5,IF(phi=0,1+0.2*BL,1+BL*Nq/Nc),6,IF(phi=0,1+0.2*BL,(sq*Nq-1)/(Nq-1)),1),sg,SWITCH(auth,1,IF(NOT(opt),0.6,1-0.2*BL),3,sq,4,MAX(0.6,1-0.4*BL),5,MAX(0.6,1-0.4*BL),6,1-0.3*BL,1),VSTACK(sc,sq,sg)));
 
 /** Skempton Nc for undrained bearing (polynomial fit). Inputs: DB = D/B (capped at 6), BL = B/L. */
 bearing_Skempton = LAMBDA(DB, BL,
@@ -155,6 +183,21 @@ bearing_Skempton = LAMBDA(DB, BL,
         Nc0_, -0.0021*x^4+0.0504*x^3-0.4354*x^2+1.6433*x+PI()+2,
         Nc0_+(Nc1_-Nc0_)*BL
     ));
+
+/** Reliability index for lognormal resistance R and load Q from their means and coefficients of variation. */
+beta_lognormal = LAMBDA(mean_R,cov_R,mean_Q,cov_Q,LN(mean_R/mean_Q*SQRT((1+cov_Q^2)/(1+cov_R^2)))/SQRT(LN((1+cov_R^2)*(1+cov_Q^2))));
+
+/** FORM (Hasofer-Lind) for the block on a plane with four lognormal variables {W, tan delta, H_G, H_Q}: {beta, direction cosines alpha, design point}. */
+block_form = LAMBDA(mean_x,cov_x,n_iter,LET(n,n_iter,zeta,SQRT(LN(1+cov_x^2)),ln_mean,LN(mean_x)-zeta^2/2,u_star,REDUCE(HSTACK(0,0,0,0),SEQUENCE(n),LAMBDA(u_k,step,hlrf_step(u_k,ln_mean,zeta))),beta,SQRT(SUMSQ(u_star)),HSTACK(beta,-u_star/beta,EXP(ln_mean+zeta*u_star))));
+
+/** Monte Carlo check of the block on a plane with lognormal variables: {failures; probability of failure; beta; mean/st. dev. of ln FS}. */
+block_monte_carlo = LAMBDA(weight,cov_W,mean_tan,cov_tan,mean_HG,cov_HG,mean_HQ,cov_HQ,n_trials,n_batches,LET(count_fail,LAMBDA(batch,SUM(--(lognormal_sample(weight,cov_W,n_trials)*lognormal_sample(mean_tan,cov_tan,n_trials)<lognormal_sample(mean_HG,cov_HG,n_trials)+lognormal_sample(mean_HQ,cov_HQ,n_trials)))),failures,REDUCE(0,SEQUENCE(n_batches),LAMBDA(acc_fail,batch,acc_fail+count_fail(batch))),N_total,n_trials*n_batches,P_f,failures/N_total,resistance,lognormal_sample(weight,cov_W,n_trials)*lognormal_sample(mean_tan,cov_tan,n_trials),force,lognormal_sample(mean_HG,cov_HG,n_trials)+lognormal_sample(mean_HQ,cov_HQ,n_trials),ln_FS,LN(resistance/force),HSTACK(failures,P_f,IF(failures=0,"> "&TEXT(-NORM.S.INV(1/N_total),"0.0"),-NORM.S.INV(P_f)),AVERAGE(ln_FS)/STDEV.S(ln_FS))));
+
+/** Block on a plane: weight needed for design equilibrium with partial factors on actions, friction and resistance. */
+block_weight = LAMBDA(H_G,H_Q,tan_delta,gamma_G,gamma_Q,gamma_M,gamma_R,LET(E_d,gamma_G*H_G+gamma_Q*H_Q,tan_d,tan_delta/gamma_M,gamma_R*E_d/tan_d));
+
+/** Block weight that gives a target reliability index beta_T (FORM, bisection on ln W). */
+block_weight_for_beta = LAMBDA(beta_T,cov_x,mean_tan,mean_HG,mean_HQ,n_bisect,LET(n,n_bisect,H_mean,mean_HG+mean_HQ,bounds,REDUCE(HSTACK(LN(0.5*H_mean/mean_tan),LN(10*H_mean/mean_tan)),SEQUENCE(n),LAMBDA(ln_bounds,step,LET(ln_mid,AVERAGE(ln_bounds),beta_mid,INDEX(block_form(HSTACK(EXP(ln_mid),mean_tan,mean_HG,mean_HQ),cov_x,20),1),IF(beta_mid<beta_T,HSTACK(ln_mid,INDEX(ln_bounds,2)),HSTACK(INDEX(ln_bounds,1),ln_mid))))),EXP(AVERAGE(bounds))));
 
 /** AASHTO soil classification with group index, e.g. "A-7-6 (12)". Inputs: % passing No.10, No.40, No.200, LL and PL (%; omit both for a nonplastic soil). Limits as in the AASHTO table: "max" includes the limit; LL 40 max / 41 min means LL <= 40 / LL > 40, P */
 classify_AASHTO = LAMBDA(percent_passing_no10,percent_passing_no40,percent_passing_no200,[liquid_limit],[plastic_limit],LET(LL,IF(ISOMITTED(liquid_limit),0,liquid_limit),PL,IF(ISOMITTED(plastic_limit),0,plastic_limit),PI,LL-PL,F,percent_passing_no200,low,LL<=40,lean,PI<=10,group,IFS(OR(percent_passing_no10<percent_passing_no40,percent_passing_no40<F),"Error: percents passing must decrease from No.10 to No.200",LL<PL,"Error: liquid limit smaller than plastic limit",AND(percent_passing_no10<=50,percent_passing_no40<=30,F<=15,PI<=6),"A-1a",AND(percent_passing_no40<=50,F<=25,PI<=6),"A-1b",AND(percent_passing_no40>50,F<=10,PI=0),"A-3",F<=35,"A-2-"&IF(lean,IF(low,4,5),IF(low,6,7)),lean,IF(low,"A-4","A-5"),low,"A-6",TRUE,IF(PL>=30,"A-7-5","A-7-6")),GI,IFS(OR(LEFT(group,3)="A-1",group="A-3",group="A-2-4",group="A-2-5"),0,LEFT(group,3)="A-2",MAX(0,ROUND(0.01*(F-15)*(PI-10),0)),TRUE,MAX(0,ROUND((F-35)*(0.2+0.005*(LL-40))+0.01*(F-15)*(PI-10),0))),IF(LEFT(group,5)="Error",group,group&" ("&GI&")")));
@@ -273,7 +316,7 @@ Coulomb_cohesiveforces = LAMBDA(t, phi, alpha, beta, delta, g, h, [coh_],
         dr, RADIANS(delta),
         BC, h*SIN(br-ar)/SIN(br-t)/SIN(ar),
         AB, h*SQRT(1+COT(ar)^2),
-        Ka, (1-SIN(f))/(1+SIN(f)),
+        Ka, Rankine_Ka(phi),
         coh, IF(ISOMITTED(coh_), 0, coh_),
         z0, 2*coh/g/SQRT(Ka),
         Cw, coh*MAX(0, AB-z0),
@@ -361,6 +404,12 @@ cutline = LAMBDA(Xarray, Yarray, slope, intercept,
         Xcut, HSTACK(Xa+z*(xb-Xa), Ya+z*(yb-Ya)),
         FILTER(Xcut, (z>0)*(z<=1))
     ));
+
+/** Depths with every interior depth repeated, so profiles can jump at layer boundaries. */
+depth_doubled = LAMBDA(depth,     SORT(VSTACK(depth, DROP(DROP(depth, 1), -1))));
+
+/** Depth below a reference elevation (default: the first elevation) for each elevation. */
+depth_from_elevation = LAMBDA(elevation,[reference_elevation],     LET(top, IF(ISOMITTED(reference_elevation), INDEX(elevation, 1), reference_elevation),         top - elevation));
 
 /** Normalized radius r/z of a circular load giving vertical stress ratio s (0 ≤ s < 1). Used to build influence charts. */
 elastic_circular_radius = LAMBDA(s, SQRT(1/(1-s)^(2/3)-1));
@@ -496,6 +545,12 @@ elastic_triangle = LAMBDA(B, x, y,
         HSTACK("Stress sy, sx, sxy =", sy, sx, sxy)
     ));
 
+/** One Hasofer-Lind-Rackwitz-Fiessler iteration for the block on a plane, in standard normal space. */
+hlrf_step = LAMBDA(u_k,ln_mean,zeta,LET(x,EXP(ln_mean+zeta*u_k),g,INDEX(x,1)*INDEX(x,2)-INDEX(x,3)-INDEX(x,4),grad,HSTACK(INDEX(x,1)*INDEX(x,2)*INDEX(zeta,1),INDEX(x,1)*INDEX(x,2)*INDEX(zeta,2),-INDEX(x,3)*INDEX(zeta,3),-INDEX(x,4)*INDEX(zeta,4)),(SUM(grad*u_k)-g)/SUMSQ(grad)*grad));
+
+/** Trapezoidal integral of y over x (x increasing), over the intervals whose upper end lies in (x_from, x_to]; limits optional. */
+integrate_trapezoid = LAMBDA(x, y, [x_from], [x_to], LET(x_end, DROP(x, 1), dx, x_end-DROP(x, -1), y_mean, (DROP(y, 1)+DROP(y, -1))/2, keep, (x_end=x_end)*IF(ISOMITTED(x_from), 1, x_end>x_from)*IF(ISOMITTED(x_to), 1, x_end<=x_to), SUM(FILTER(y_mean*dx, keep))));
+
 /** Value of y at x_new interpolated in the data (x_known, y_known), entered in any order; mode "logx", "logy" or "logxy"; outside "clamp" or "extrapolate" (#N/A outside the data by default). Chapter 8-1. */
 interpolate = LAMBDA(x_new,x_known,y_known,[mode],[outside],LET(md,IF(ISOMITTED(mode),"LINEAR",UPPER(mode)),od,IF(ISOMITTED(outside),"ERROR",UPPER(outside)),pts,SORT(HSTACK(TOCOL(x_known),TOCOL(y_known))),xs,CHOOSECOLS(pts,1),ys,CHOOSECOLS(pts,2),xlo,MIN(xs),xhi,MAX(xs),q,IF(od="CLAMP",IF(x_new<xlo,xlo,IF(x_new>xhi,xhi,x_new)),x_new),i,IFERROR(XMATCH(q,DROP(xs,-1),-1,2),1),xA,INDEX(xs,i),xB,INDEX(xs,i+1),yA,INDEX(ys,i),yB,INDEX(ys,i+1),t,IF(OR(md="LOGX",md="LOGXY"),LN(q/xA)/LN(xB/xA),(q-xA)/(xB-xA)),y,IF(OR(md="LOGY",md="LOGXY"),yA*(yB/yA)^t,yA+t*(yB-yA)),IF((od="ERROR")*((q<xlo)+(q>xhi)),NA(),IF(xB=xA,yA,y))));
 
@@ -540,11 +595,38 @@ loading_branch = LAMBDA(table,[column],LET(col,IF(ISOMITTED(column),1,column),x,
 /** Slope of the straight line fitted to the readings row-half_width to row+half_width. */
 local_slope = LAMBDA(y,x,row,half_width,LET(a,MAX(1,row-half_width),b,MIN(ROWS(x),row+half_width),k,SEQUENCE(b-a+1,1,a),SLOPE(CHOOSEROWS(y,k),CHOOSEROWS(x,k))));
 
+/** Mean of a lognormal variable from its p-quantile (characteristic value) and coefficient of variation. */
+lognormal_mean = LAMBDA(x_p,cov_x,p,LET(zeta,SQRT(LN(1+cov_x^2)),x_p/EXP(NORM.S.INV(p)*zeta-zeta^2/2)));
+
+/** n random values of a lognormal variable from its mean and coefficient of variation. */
+lognormal_sample = LAMBDA(mean_x,cov_x,n_trials,LET(zeta,SQRT(LN(1+cov_x^2)),ln_mean,LN(mean_x)-zeta^2/2,EXP(ln_mean+zeta*NORM.S.INV(RANDARRAY(n_trials,1,0.000000000001,1-0.000000000001)))));
+
 /** Direction of a series: 1 when more steps increase than decrease, -1 otherwise. */
 main_direction = LAMBDA(values,LET(x,TOCOL(values),d,DROP(x,1)-DROP(x,-1),IF(SUM(--(d<0))>SUM(--(d>0)),-1,1)));
 
+/** Applies fn to each item of a list and stacks the results, one row per item. */
+map_rows = LAMBDA(list,fn,DROP(REDUCE("",list,LAMBDA(acc,x,VSTACK(acc,TOROW(fn(x))))),1));
+
+/** Maximum of each row of data; returns a column. */
+max_by_row = LAMBDA(data, BYROW(data, LAMBDA(row_values, MAX(row_values))));
+
+/** Largest value in magnitude (positive or negative) of a profile and the depth where it occurs: {value; depth}. */
+maximum_amplitude = LAMBDA(values,depth,LET(high, MAX(values), low, MIN(values), peak, IF(high >= -low, high, low), VSTACK(peak, XLOOKUP(peak, values, depth))));
+
+/** Minimum of each row of data; returns a column. */
+min_by_row = LAMBDA(data, BYROW(data, LAMBDA(row_values, MIN(row_values))));
+
 /** Largest value of y in magnitude and the x where it first occurs: {y at the peak; x at the peak}. Incomplete pairs are ignored. */
 peak = LAMBDA(y,x,IF(ROWS(TOCOL(y))<>ROWS(TOCOL(x)),"Error: x and y have different lengths",LET(data,numeric_rows(HSTACK(TOCOL(y),TOCOL(x))),yy,CHOOSECOLS(data,1),xx,CHOOSECOLS(data,2),k,XMATCH(MAX(ABS(yy)),ABS(yy)),VSTACK(INDEX(yy,k),INDEX(xx,k)))));
+
+/** Resistance factor phi calibrated to a target reliability index (lognormal R and Q, FOSM closed form). */
+phi_calibration = LAMBDA(bias_R,cov_R,beta_T,ratio_DL,gamma_D,gamma_L,bias_D,cov_D,bias_L,cov_L,LET(cov_Q2,cov_D^2+cov_L^2,bias_R*(gamma_D*ratio_DL+gamma_L)*SQRT((1+cov_Q2)/(1+cov_R^2))/((bias_D*ratio_DL+bias_L)*EXP(beta_T*SQRT(LN((1+cov_R^2)*(1+cov_Q2)))))));
+
+/** Resistance factor phi that matches an ASD factor of safety for given load factors and dead-to-live load ratio. */
+phi_fit = LAMBDA(gamma_D,gamma_L,ratio_DL,FS_asd,(gamma_D*ratio_DL+gamma_L)/(FS_asd*(ratio_DL+1)));
+
+/** Ultimate bearing pressure from pressuremeter limit pressures, method "menard" or "eurocode" (labelled table {qu; ple; k}). */
+PMT_bearing = LAMBDA(z, pl, B, D, L, soil, g, method, LET( pleDe, PMT_bearing_limitPressure(z, pl, B, D), ple, INDEX(pleDe, 1), De, INDEX(pleDe, 2), k, IF(LOWER(method)="menard", PMT_bearing_Menard_k(De/(B/2), B/L, soil), PMT_bearing_eurocode_k(B, L, De, ple, soil)), qu, k*ple+De*g, label, {"Ultimate pressure =";"Pressure limit ple=";"Factor k ="}, HSTACK(label, VSTACK(qu, ple, k)) ));
 
 /** Alias of polygon_area_centroid: centroid and area of a polygon. */
 polygon_centroidArea = LAMBDA(polygon, polygon_area_centroid(polygon));
@@ -581,34 +663,60 @@ Rankine_K = LAMBDA(phi, beta,
         (COS(b)-SQRT(COS(b)^2-COS(f)^2))/(COS(b)+SQRT(COS(b)^2-COS(f)^2))
     ));
 
+/** Rankine active earth pressure coefficient Ka = tan^2(45 - phi/2). */
+Rankine_Ka = LAMBDA(friction_angle, (1-SIN(RADIANS(friction_angle)))/(1+SIN(RADIANS(friction_angle))));
+
 /** Rankine passive earth pressure coefficient Kp = tan^2(45 + phi/2). */
 Rankine_Kp = LAMBDA(friction_angle,
     (1+SIN(RADIANS(friction_angle)))/(1-SIN(RADIANS(friction_angle))));
 
-/** Rankine stresses on a wall from the Mohr circle (labelled table). Inputs: phi, coh, alpha wall angle, beta slope (deg), gz vertical stress, passive (omit = active). */
-Rankine_stress = LAMBDA(phi, coh, alpha, beta, gz, [passive],
-    LET(
-        f, RADIANS(phi),
-        br, RADIANS(beta),
-        sa, gz*COS(br)^2,
-        ta, gz*SIN(br)*COS(br),
-        smf, IF(ISOMITTED(passive), stress_Mohr_failure(sa, ta, beta, phi, coh), stress_Mohr_failure(sa, ta, beta, phi, coh, 1)),
-        sm, INDEX(smf, 1, 2),
-        sp, INDEX(smf, 4, 2),
-        tp, INDEX(smf, 4, 3),
-        st, Stress_Mohr(sp, tp, alpha, sm),
-        sb, INDEX(st, 1),
-        tb, INDEX(st, 2),
-        ib, DEGREES(ATAN2(sb, tb)),
-        label, {"Lateral pressure coefficient and inclination =";"Normal and shear stress parallel to slope =";"Normal and shear stress at pole =";"Normal and shear stress on wall ="},
-        sta, HSTACK(sa, ta),
-        stp, HSTACK(sp, tp),
-        stb, HSTACK(sb, tb),
-        HSTACK(label, VSTACK(HSTACK(sb/sa, ib), sta, stp, stb))
-    ));
+/** Rankine stresses on a wall from the Mohr circle (labelled table): lateral pressure coefficient and inclination, stresses parallel to the slope, at the pole and on the wall. */
+Rankine_stress = LAMBDA(friction_angle,cohesion,wall_orientation,slope_angle,unit_weight_times_depth,[passive],LET(phi,friction_angle,coh,cohesion,aw,wall_orientation,bs,slope_angle,gz,unit_weight_times_depth,sa,gz*cosd(bs)^2,ta,gz*sind(bs)*cosd(bs),smf,IF(ISOMITTED(passive),stress_Mohr_failure(sa,ta,bs,phi,coh),stress_Mohr_failure(sa,ta,bs,phi,coh,1)),cm,INDEX(smf,1,2),sp,INDEX(smf,4,2),tp,INDEX(smf,4,3),st,Stress_Mohr(sp,tp,aw,cm),sb,INDEX(st,1),tb,INDEX(st,2),ib,atan2d(tb,sb),label,{"Lateral pressure coefficient and inclination =";"Normal and shear stress parallel to slope =";"Normal and shear stress at pole =";"Normal and shear stress on wall ="},HSTACK(label,VSTACK(HSTACK(sb/sa,ib),HSTACK(sa,ta),HSTACK(sp,tp),HSTACK(sb,tb)))));
+
+/** Corner points {x, y} of a rectangle, closed, for a chart (header + 5 points). */
+rectangle_points = LAMBDA(length,width,[x0],[y0],LET(ox, IF(ISOMITTED(x0), 0, x0), oy, IF(ISOMITTED(y0), 0, y0), x, ox + {0;1;1;0;0} * length, y, oy + {0;0;1;1;0} * width, VSTACK({"x","y"}, HSTACK(x, y))));
+
+/** Anchored sheet pile, free earth support, uniform soil: {toe depth; anchor force per unit length; design length = toe depth x FSe}. */
+sheetpile_anchored_design = LAMBDA(excavation_depth,anchor_depth,unit_weight,friction_angle,cohesion,passive_safety_factor,[embedment_safety_factor],LET(H,excavation_depth,za,anchor_depth,FSe,IF(ISOMITTED(embedment_safety_factor),1,embedment_safety_factor),res,LAMBDA(zt,LET(p,sheetpile_anchored_pressure(H,unit_weight,friction_angle,cohesion,passive_safety_factor,zt),pressure_forceMoment(CHOOSECOLS(p,1),CHOOSECOLS(p,2),za))),step,LAMBDA(zt,i,LET(h,0.000001*zt,m0,INDEX(res(zt),2),m1,INDEX(res(zt+h),2),zt-m0*h/(m1-m0))),zt,REDUCE(1.6*H,SEQUENCE(40),step),VSTACK(zt,INDEX(res(zt),1),FSe*zt)));
+
+/** Net lateral pressure on an anchored sheet pile (free earth support), uniform soil: {depth, net pressure}, positive toward the excavation; passive divided by FSp. */
+sheetpile_anchored_pressure = LAMBDA(excavation_depth,unit_weight,friction_angle,cohesion,passive_safety_factor,toe_depth,LET(H,excavation_depth,g,unit_weight,coh,cohesion,FSp,passive_safety_factor,zt,toe_depth,Ka,Rankine_Ka(friction_angle),Kp,Rankine_Kp(friction_angle),active,LAMBDA(sv,Ka*sv-2*coh*SQRT(Ka)),passive,LAMBDA(sv,(Kp*sv+2*coh*SQRT(Kp))/FSp),HSTACK(VSTACK(0,H,zt),VSTACK(active(0),active(g*H),active(g*zt)-passive(g*(zt-H))))));
+
+/** Cantilever sheet pile, uniform soil: {rotation depth; toe depth; design length = toe x FSe}, #N/A if no valid solution. */
+sheetpile_cantilever_design = LAMBDA(excavation_depth,unit_weight,friction_angle,cohesion,passive_safety_factor,[embedment_safety_factor],LET(H,excavation_depth,FSe,IF(ISOMITTED(embedment_safety_factor),1,embedment_safety_factor),Kp,Rankine_Kp(friction_angle),Ka,Rankine_Ka(friction_angle),crack_depth,MIN(H,2*cohesion/(unit_weight*SQRT(Ka))),active_H,MAX(0,Ka*unit_weight*H-2*cohesion*SQRT(Ka)),area_above,active_H*(H-crack_depth)/2,net_H,active_H-2*cohesion*SQRT(Kp)/passive_safety_factor,net_slope,unit_weight*(Ka-Kp/passive_safety_factor),gap,IF(ABS(net_slope)<0.000000000001,-area_above/net_H,(-net_H-SQRT(MAX(0,net_H^2-2*net_slope*area_above)))/net_slope),res,LAMBDA(zr,zt,LET(p,sheetpile_cantilever_pressure(H,unit_weight,friction_angle,cohesion,passive_safety_factor,zr,zt),pressure_forceMoment(CHOOSECOLS(p,1),CHOOSECOLS(p,2),0))),step,LAMBDA(x,i,LET(zr,INDEX(x,1),zt,INDEX(x,2),h,0.000001*zt,f0,res(zr,zt),f1,res(zr+h,zt),f2,res(zr,zt+h),a,(INDEX(f1,1)-INDEX(f0,1))/h,b,(INDEX(f2,1)-INDEX(f0,1))/h,d,(INDEX(f1,2)-INDEX(f0,2))/h,k,(INDEX(f2,2)-INDEX(f0,2))/h,det,a*k-b*d,VSTACK(zr-(k*INDEX(f0,1)-b*INDEX(f0,2))/det,zt-(a*INDEX(f0,2)-d*INDEX(f0,1))/det))),x,REDUCE(VSTACK(H+1.05*gap,H+1.2*gap),SEQUENCE(40),step),valid,AND(INDEX(x,1)>H,INDEX(x,2)>INDEX(x,1)),IF(valid,VSTACK(INDEX(x,1),INDEX(x,2),FSe*INDEX(x,2)),VSTACK(NA(),NA(),NA()))));
+
+/** Net pressure on a cantilever sheet pile, uniform soil, for given rotation and toe depths: {depth, net pressure}; passive divided by FSp. */
+sheetpile_cantilever_pressure = LAMBDA(excavation_depth,unit_weight,friction_angle,cohesion,passive_safety_factor,rotation_depth,toe_depth,LET(H,excavation_depth,g,unit_weight,coh,cohesion,FSp,passive_safety_factor,zr,rotation_depth,zt,toe_depth,Ka,Rankine_Ka(friction_angle),Kp,Rankine_Kp(friction_angle),active,LAMBDA(sv,Ka*sv-2*coh*SQRT(Ka)),passive,LAMBDA(sv,(Kp*sv+2*coh*SQRT(Kp))/FSp),crack,MIN(H,2*coh/(g*SQRT(Ka))),top,MAX(0,active(g*H)),cohesive,coh>0,FILTER(HSTACK(VSTACK(0,crack,H,H,zr,zr,zt),VSTACK(0,0,top,top-passive(0),active(g*zr)-passive(g*(zr-H)),passive(g*zr)-active(g*(zr-H)),passive(g*zt)-active(g*(zt-H)))),VSTACK(TRUE,cohesive,TRUE,cohesive,TRUE,TRUE,TRUE))));
+
+/** Cantilever sheet pile on a layered soil table (water, surcharge, cracks): {rotation depth; toe depth; design length = H + FSe (toe - H)}, #N/A if no valid solution. */
+sheetpile_cantilever_profile_design = LAMBDA(properties,excavation_depth,[water_retained],[water_excavated],[crack],[surcharge],[water_unit_weight],[passive_factor],[embedment_factor],LET(H,excavation_depth,wr,IF(ISOMITTED(water_retained),1000000,water_retained),we,IF(ISOMITTED(water_excavated),1000000,water_excavated),cracks,IF(ISOMITTED(crack),FALSE,crack),q,IF(ISOMITTED(surcharge),0,surcharge),gw,IF(ISOMITTED(water_unit_weight),unit_weight_water(),water_unit_weight),Fp,IF(ISOMITTED(passive_factor),1,passive_factor),FSe,IF(ISOMITTED(embedment_factor),1,embedment_factor),net,LAMBDA(rotation,toe,LET(profile,sheetpile_pressure_profile(properties,H,toe,wr,we,rotation,cracks,q,gw,Fp),pressure_forceMoment(DROP(CHOOSECOLS(profile,1),1),DROP(CHOOSECOLS(profile,8),1),toe))),unreversed,LAMBDA(depth,INDEX(net(depth,depth),1)),secant,LAMBDA(pair,iteration,LET(before,INDEX(pair,1),latest,INDEX(pair,2),force_before,unreversed(before),force_latest,unreversed(latest),update,IF(force_latest=force_before,latest,latest-force_latest*(latest-before)/(force_latest-force_before)),VSTACK(latest,MAX(update,1.0001*H)))),gap,INDEX(REDUCE(VSTACK(1.5*H,3*H),SEQUENCE(25),secant),2)-H,newton,LAMBDA(depths,iteration,LET(zr,INDEX(depths,1),zt,INDEX(depths,2),step,0.000001*zt,base,net(zr,zt),moved_zr,net(zr+step,zt),moved_zt,net(zr,zt+step),F_zr,(INDEX(moved_zr,1)-INDEX(base,1))/step,F_zt,(INDEX(moved_zt,1)-INDEX(base,1))/step,M_zr,(INDEX(moved_zr,2)-INDEX(base,2))/step,M_zt,(INDEX(moved_zt,2)-INDEX(base,2))/step,det,F_zr*M_zt-F_zt*M_zr,VSTACK(zr-(M_zt*INDEX(base,1)-F_zt*INDEX(base,2))/det,zt-(F_zr*INDEX(base,2)-M_zr*INDEX(base,1))/det))),result,REDUCE(VSTACK(H+1.05*gap,H+1.2*gap),SEQUENCE(25),newton),valid,AND(INDEX(result,1)>H,INDEX(result,2)>INDEX(result,1)),IF(valid,VSTACK(INDEX(result,1),INDEX(result,2),H+FSe*(INDEX(result,2)-H)),VSTACK(NA(),NA(),NA()))));
+
+/** Depths for a sheet pile profile: layer tops, excavation, rotation and water levels down to the wall toe, with interior depths doubled. */
+sheetpile_depth_profile = LAMBDA(properties,excavation_depth,wall_depth,[rotation_depth],[water_retained],[water_excavated],     LET(toe, wall_depth,         tops, 0+soil_column(properties, "depth_top"),         key, VSTACK(tops, excavation_depth, toe,             IF(ISOMITTED(rotation_depth), toe, rotation_depth),             IF(ISOMITTED(water_retained), toe, water_retained),             IF(ISOMITTED(water_excavated), toe, water_excavated)),         depth_doubled(SORT(UNIQUE(FILTER(key, (key >= MIN(tops)) * (key <= toe)))))));
+
+/** Active and passive effective horizontal stresses on the retained and excavated sides at each depth, and the net pressure (labelled table). */
+sheetpile_lateral_stress_profile = LAMBDA(depth,properties,excavation_depth,[rotation_depth],[passive_safety_factor],[water_retained],[water_excavated],[surcharge],LET(z,depth,n,SEQUENCE(ROWS(z)),fs,IF(ISOMITTED(passive_safety_factor),1,passive_safety_factor),wr,IF(ISOMITTED(water_retained),MAX(z)+1,water_retained),we,IF(ISOMITTED(water_excavated),MAX(z)+1,water_excavated),q,IF(ISOMITTED(surcharge),0,surcharge),below,LAMBDA(level,(z>level)+(z=level)*(n>XMATCH(level,z,1))>0),lateral,LAMBDA(state,water,load,surface,CHOOSECOLS(DROP(soil_stress_profile(z,properties,state,water,load,,surface),1),4)),pore,LAMBDA(water,IF(z>water,unit_weight_water()*(z-water),0)),excavated,below(excavation_depth),rotated,IF(ISOMITTED(rotation_depth),FALSE,below(rotation_depth)),active_retained,lateral("active",wr,q,FALSE),passive_retained,lateral("passive",wr,q,FALSE),active_excavated,IF(excavated,lateral("active",we,0,excavation_depth),0),passive_excavated,IF(excavated,lateral("passive",we,0,excavation_depth),0),water_net,pore(wr)-IF(excavated,pore(we),0),net,IF(rotated,passive_retained/fs-active_excavated,active_retained-passive_excavated/fs)+water_net,VSTACK({"Active σh' retained","Passive σh' retained","Active σh' excavated","Passive σh' excavated","Net pressure"},HSTACK(active_retained,passive_retained,active_excavated,passive_excavated,net))));
+
+/** Sheet pile wall on a layered soil table: depth, effective vertical and horizontal stress and pore pressure on each side, and net pressure (labelled table). */
+sheetpile_pressure_profile = LAMBDA(properties,excavation_depth,wall_depth,[water_retained],[water_excavated],[rotation_depth],[crack],[surcharge],[water_unit_weight],[passive_factor],[seepage],LET(H,excavation_depth,toe,wall_depth,wr,IF(ISOMITTED(water_retained),toe+1,water_retained),we,IF(ISOMITTED(water_excavated),toe+1,water_excavated),z0,IF(ISOMITTED(rotation_depth),toe+1,rotation_depth),cracks,IF(ISOMITTED(crack),FALSE,crack),q,IF(ISOMITTED(surcharge),0,surcharge),gw,IF(ISOMITTED(water_unit_weight),unit_weight_water(),water_unit_weight),Fp,IF(ISOMITTED(passive_factor),1,passive_factor),seep,IF(ISOMITTED(seepage),FALSE,seepage),u_toe,2*gw*(toe-wr)*(toe-we)/(2*toe-we-wr),gw_retained,IF(seep,u_toe/(toe-wr),gw),gw_excavated,IF(seep,u_toe/(toe-we),gw),tops,0+soil_column(properties,"depth_top"),points,UNIQUE(VSTACK(0,tops,H,wr,we,z0,toe)),steps,UNIQUE(VSTACK(tops,H,z0)),nodes,SORT(VSTACK(FILTER(points,(points>=0)*(points<=toe)),FILTER(steps,(steps>0)*(steps<toe)))),profile,LAMBDA(z,LET(pair,VSTACK(DROP(z,1),-1)=z,exists,((z>H)+(z=H)*NOT(pair))>0,pivot,XMATCH(z0,z),deep,IF(ISNA(pivot),z>z0,SEQUENCE(ROWS(z))>pivot),vR,soil_vertical_stress_profile(z,properties,wr,q+gw_retained*MAX(0,-wr),gw_retained,FALSE),vL,soil_vertical_stress_profile(z,properties,we,gw_excavated*MAX(0,H-we),gw_excavated,H),ka,soil_property(properties,"Ka",z),kp,soil_property(properties,"Kp",z),coh,soil_property(properties,"cohesion",z),lateral,LAMBDA(sv,passive,(IF(passive,kp,ka)*sv+IF(passive,2,-2)*coh*SQRT(IF(passive,kp,ka)))/IF(passive,Fp,1)),svR,CHOOSECOLS(vR,3),uR,CHOOSECOLS(vR,2),rawR,lateral(svR,deep),hR,IF(cracks*NOT(deep)*(rawR<0),0,rawR),uL,CHOOSECOLS(vL,2),svL,IF(exists,CHOOSECOLS(vL,3),0),hL,IF(exists,lateral(CHOOSECOLS(vL,3),NOT(deep)),0),HSTACK(z,svR,hR,uR,svL,hL,uL,hR+uR-hL-uL,ka*svR-2*coh*SQRT(ka)))),active,CHOOSECOLS(profile(nodes),9),ztop,DROP(nodes,-1),zbot,DROP(nodes,1),atop,DROP(active,-1),abot,DROP(active,1),split,(atop*abot<0)*(zbot>ztop)*(zbot<=z0)>0,crossing,IF(split,ztop+(zbot-ztop)*atop/(atop-abot),toe+1),all,IF(AND(cracks),SORT(VSTACK(nodes,crossing)),nodes),result,profile(FILTER(all,all<=toe)),VSTACK({"Depth","σv' retained","σh' retained","u retained","σv' excavated","σh' excavated","u excavated","Net pressure"},TAKE(result,,8))));
 
 /** Sine of an angle in degrees. */
 sind = LAMBDA(X, SIN(RADIANS(X)));
+
+/** Column of one property (key, e.g. "depth_top") from a soil property table, one value per layer. */
+soil_column = LAMBDA(properties,key,LET(layers,soil_layers(properties),DROP(CHOOSECOLS(layers,XMATCH(TRIM(key),TRIM(TAKE(layers,1)))),1)));
+
+/** Soil property table as layers (one row per layer, keys in the first row), whether the input is laid out by rows or by columns. */
+soil_layers = LAMBDA(properties,LET(by_columns,SUM(--ISTEXT(TAKE(properties,,1)))>SUM(--ISTEXT(TAKE(properties,1))),layer_rows,IF(by_columns,COLUMNS(properties),ROWS(properties)),key_columns,IF(by_columns,ROWS(properties),COLUMNS(properties)),MAKEARRAY(layer_rows,key_columns,LAMBDA(layer,item,IF(by_columns,INDEX(properties,item,layer),INDEX(properties,layer,item))))));
+
+/** Value of a soil property (key) at each depth, from the layer containing it; at a repeated depth the first value is the layer above. */
+soil_property = LAMBDA(properties,key,depth,LET(tops,soil_column(properties,"depth_top"),pair,IF(ROWS(depth)>1,VSTACK(DROP(depth,1),-1)=depth,FALSE),XLOOKUP(IF(pair,depth-0.000000001,depth),tops,soil_column(properties,key),,-1)));
+
+/** Vertical and horizontal stresses at each depth (labelled table): total and effective vertical stress, pore pressure, effective and total horizontal stress at rest, active or passive. */
+soil_stress_profile = LAMBDA(depth,properties,[state],[water_table],[surcharge],[water_unit_weight],[ground_surface],     LET(mode, IF(ISOMITTED(state), "rest", LOWER(state)),         wt, IF(ISOMITTED(water_table), MAX(depth) + 1, water_table),         q, IF(ISOMITTED(surcharge), 0, surcharge),         gw, IF(ISOMITTED(water_unit_weight), unit_weight_water(), water_unit_weight),         gs, IF(ISOMITTED(ground_surface), FALSE, ground_surface),         vertical, soil_vertical_stress_profile(depth, properties, wt, q, gw, gs),         sv, CHOOSECOLS(vertical, 1),         u, CHOOSECOLS(vertical, 2),         svp, CHOOSECOLS(vertical, 3),         k_value, soil_property(properties, SWITCH(mode, "active", "Ka", "passive", "Kp", "K0"), depth),         k, IF(k_value > 0, k_value, NA()),         sign, SWITCH(mode, "active", -1, "passive", 1, 0),         coh, IF(sign = 0, 0, 0 + soil_property(properties, "cohesion", depth)),         sh_raw, k * svp + sign * 2 * coh * SQRT(k),         sh, IF((sign < 0) * (sh_raw < 0), 0, sh_raw),         VSTACK({"σv total","u","σv' effective","σh' effective","σh total"}, HSTACK(sv, u, svp, sh, sh + u))));
+
+/** Total vertical stress, pore pressure and effective vertical stress at each depth, from a soil property table, water table and surcharge. */
+soil_vertical_stress_profile = LAMBDA(depth,properties,water_table,surcharge,water_unit_weight,ground_surface,     LET(column_of, LAMBDA(key, 0 + soil_column(properties, key)),         tops, column_of("depth_top"),         z, depth,         wt, water_table,         surface, IF(ISNUMBER(ground_surface), ground_surface, MIN(tops)),         bottoms, DROP(VSTACK(tops, MAX(z) + 1), 1),         g_dry, column_of("bulk_unit_weight"),         g_wet, IFERROR(column_of("saturated_unit_weight"), g_dry),         top_row, IF(TOROW(tops) < surface, surface, TOROW(tops)),         bottom_row, TOROW(bottoms),         dry_bottom, IF(bottom_row < wt, bottom_row, wt),         dry_limit, IF(z < dry_bottom, z, dry_bottom),         dry, IF(dry_limit > top_row, dry_limit - top_row, 0),         wet_top, IF(top_row > wt, top_row, wt),         wet_limit, IF(z < bottom_row, z, bottom_row),         wet, IF(wet_limit > wet_top, wet_limit - wet_top, 0),         missing, MMULT((dry > 0) * (TOROW(g_dry) <= 0) + (wet > 0) * (TOROW(g_wet) <= 0), SEQUENCE(ROWS(tops), 1, 1, 0)) > 0,         sv, IF(missing, NA(), surcharge + MMULT(dry, g_dry) + MMULT(wet, g_wet)),         u, IF(z > wt, water_unit_weight * (z - wt), 0),         HSTACK(sv, u, sv - u)));
 
 /** Allowable bearing pressure from SPT N averaged between D and D + B. Inputs: z, N columns (or scalar N), B, D (m), author: bowles, meyerhof, terzaghi. */
 SPT_bearing = LAMBDA(z, N, B, D, author,
@@ -657,6 +765,15 @@ SPT_Correlation_friction = LAMBDA(N, author, [s], [pa],
         SWITCH(a, 1, 27.1+0.3*N-0.00054*N^2, 2, IF(no_spa, NA(), DEGREES(ATAN((N/(12.2+20.3*s/pa))^0.34))), 3, IF(no_s, NA(), SQRT(20*N*CN)+20), 0)
     ));
 
+/** Deformed unit element for a chart from a 2x2 displacement gradient, plus the normal strain, half shear strain and rotation on the face of given orientation. */
+strain_element = LAMBDA(displacement_gradient,orientation,magnification,LET(angle,RADIANS(orientation),normal,HSTACK(COS(angle),SIN(angle)),tangent,HSTACK(SIN(angle),-COS(angle)),strain,(displacement_gradient+TRANSPOSE(displacement_gradient))/2,rotation,(INDEX(displacement_gradient,2,1)-INDEX(displacement_gradient,1,2))/2,corners,VSTACK(-tangent/2,tangent/2,normal+tangent/2,normal-tangent/2,-tangent/2),moved,corners+magnification*MMULT(corners,TRANSPOSE(displacement_gradient)),strain_vector,MMULT(normal,strain),VSTACK({"x","y"},moved,HSTACK("Normal strain",SUMPRODUCT(strain_vector,normal)),HSTACK("Half shear strain",SUMPRODUCT(strain_vector,tangent)),HSTACK("Rotation",rotation))));
+
+/** Element whose face of given orientation moves by the normal strain (stage 1) and then the half shear strain (stage 2), for a chart; plus both strains. */
+strain_face_element = LAMBDA(strain,orientation,magnification,stage,LET(angle,RADIANS(orientation),normal,HSTACK(COS(angle),SIN(angle)),tangent,HSTACK(SIN(angle),-COS(angle)),strain_vector,MMULT(normal,strain),normal_strain,SUMPRODUCT(strain_vector,normal),half_shear,SUMPRODUCT(strain_vector,tangent),face_centre,IF(stage=0,0,magnification)*(normal_strain*normal+IF(stage>=2,half_shear,0)*tangent),corners,VSTACK(-normal-tangent/2,-normal+tangent/2,face_centre+tangent/2,face_centre-tangent/2,-normal-tangent/2),VSTACK({"x","y"},corners,HSTACK("Normal strain",normal_strain),HSTACK("Half shear strain",half_shear))));
+
+/** Chart lines of the strain vector on the face of given orientation and its normal part, with an axis scaled to the largest principal strain. */
+strain_vector_plot = LAMBDA(strain,orientation,magnification,LET(angle,RADIANS(orientation),normal,HSTACK(COS(angle),SIN(angle)),strain_vector,magnification*MMULT(normal,strain),normal_part,SUMPRODUCT(strain_vector,normal)*normal,radius,magnification*(ABS(INDEX(strain,1,1)+INDEX(strain,2,2))/2+SQRT(((INDEX(strain,1,1)-INDEX(strain,2,2))/2)^2+INDEX(strain,1,2)^2)),axis_length,1.2*MAX(1,radius),origin,HSTACK(0,0),VSTACK({"x","y"},origin,axis_length*normal,origin,strain_vector,origin,normal_part,normal_part,strain_vector)));
+
 /** Resultant force, moment and point of application of normal/shear stresses varying linearly along segment AB. Inputs: A, B {x, y}; sa, sb {normal, shear}. */
 stress_ForceMoment = LAMBDA(A, B, sa, sb,
     LET(
@@ -671,82 +788,41 @@ stress_ForceMoment = LAMBDA(A, B, sa, sb,
         VSTACK(HSTACK("Force =", fx, fy), HSTACK("Moment =", moment, ""), HSTACK("Point of application =", p))
     ));
 
-/** Normal and shear stress {s, t} on a plane at angle alpha (deg) using the Mohr circle pole. Inputs: sa, ta pole stresses, alpha, sm circle centre. */
-Stress_Mohr = LAMBDA(normal_stress, shear_stress, plane_angle, circle_centre,
-    LET(
-        ar, RADIANS(plane_angle),
-        am, 2*(circle_centre-normal_stress)*COS(ar)-2*shear_stress*SIN(ar),
-        s, normal_stress+am*COS(ar),
-        t, shear_stress+am*SIN(ar),
-        HSTACK(s, t)
-    ));
+/** Normal and shear stress on the surface of given orientation (deg), from the pole and the centre of the Mohr circle. */
+Stress_Mohr = LAMBDA(pole_normal_stress,pole_shear_stress,orientation,circle_center,LET(sp,pole_normal_stress,tp,pole_shear_stress,a,orientation,cm,circle_center,chord,2*((cm-sp)*cosd(a)-tp*sind(a)),HSTACK(sp+chord*cosd(a),tp+chord*sind(a))));
 
-/** Mohr–Coulomb failure circle through a known stress (sa, ta) on plane A (deg): centre, radius, pole, principal and failure stresses. passive: omit = active. */
-stress_Mohr_failure = LAMBDA(normal_stress, shear_stress, plane_angle, friction_angle, cohesion, [passive],
-    LET(
-        f, RADIANS(friction_angle),
-        sgn, IF(ISOMITTED(passive), -1, 1),
-        sm, normal_stress/COS(f)^2+cohesion*TAN(f)+sgn*SQRT((cohesion+normal_stress*TAN(f))^2-shear_stress^2)/COS(f),
-        rValue, SQRT((normal_stress-sm)^2+shear_stress^2),
-        ar, IF(plane_angle=0, 0.000001, RADIANS(plane_angle)),
-        am, 2*(sm-normal_stress)*COS(ar)-2*shear_stress*SIN(ar),
-        sp, normal_stress+am*COS(ar),
-        tp, shear_stress+am*SIN(ar),
-        s1_, sm+rValue,
-        s3_, sm-rValue,
-        a1_, DEGREES(ATAN2(s1_-sp, -tp)),
-        a3_, DEGREES(ATAN2(s3_-sp, -tp)),
-        ap, DEGREES(ATAN2(sm-sp, -tp))+90,
-        sf, sm*COS(f)^2-cohesion*SIN(2*f)/2,
-        tfp, cohesion*COS(f)^2+sm*SIN(f)*COS(f),
-        afp, DEGREES(ATAN2(sf-sp, tfp-tp)),
-        tfn, -tfp,
-        afn, DEGREES(ATAN2(sf-sp, tfn-tp)),
-        header, {"", "Normal stress", "Shear stress", "Surface orientation (deg)"},
-        ra, HSTACK("Center =", sm, "", ""),
-        rb, HSTACK("Radius =", rValue, "", ""),
-        rj, HSTACK(header),
-        rd, HSTACK("Pole", sp, tp, ap),
-        re, HSTACK("Major principal stress", s1_, 0, a1_),
-        rf, HSTACK("Minor principal stress", s3_, 0, a3_),
-        rg, HSTACK("Minor principal stress", s3_, 0, a3_),
-        rh, HSTACK("Failure stress", sf, tfp, afp),
-        ri, HSTACK("Failure stress", sf, tfn, afn),
-        VSTACK(ra, rb, rj, rd, re, rf, rg, rh, ri)
-    ));
+/** Piecewise Mohr-Coulomb envelope fitted to failure points (s', t): per range phi, c, slope and intercept in the s-t plane, then the envelope vertices in the sigma-tau and s-t planes. */
+stress_Mohr_Coulomb = LAMBDA(s_t,[s_upper],LET(x,CHOOSECOLS(s_t,1),y,CHOOSECOLS(s_t,2),upper,IF(ISOMITTED(s_upper),MAX(x),TOCOL(s_upper)),lower,IF(ROWS(upper)=1,0,VSTACK(0,DROP(upper,-1))),in_range,(x>=TOROW(lower))*(x<=TOROW(upper)),ones,SEQUENCE(1,ROWS(x),1,0),n,MMULT(ones,in_range),sum_s,MMULT(TOROW(x),in_range),sum_t,MMULT(TOROW(y),in_range),sum_ss,MMULT(TOROW(x*x),in_range),sum_st,MMULT(TOROW(x*y),in_range),m,TOCOL((n*sum_st-sum_s*sum_t)/(n*sum_ss-sum_s^2)),a,TOCOL(sum_t/n)-m*TOCOL(sum_s/n),phi,ASIN(m),cohesion,a/COS(phi),vertices,LAMBDA(intercept,slope,x_end,LET(x_v,IF(ROWS(intercept)=1,VSTACK(0,x_end),VSTACK(0,(DROP(intercept,1)-DROP(intercept,-1))/(DROP(slope,-1)-DROP(slope,1)),x_end)),VSTACK(TOROW(x_v),TOROW(VSTACK(TAKE(intercept,1),intercept)+x_v*VSTACK(TAKE(slope,1),slope))))),segment_row,LAMBDA(v,HSTACK(TOROW(v),"")),VSTACK(segment_row(DEGREES(phi)),segment_row(cohesion),segment_row(m),segment_row(a),vertices(cohesion,TAN(phi),MAX(x+y)),vertices(a,m,MAX(x)))));
 
-/** Mohr circle and pole from stresses on two perpendicular planes: centre, radius, pole, principal stresses. Inputs: sa, ta on plane A (deg), sb normal stress on the perpendicular plane. */
-stress_Mohr_pole = LAMBDA(normal_stress, shear_stress, plane_angle, normal_stress_perpendicular,
-    LET(
-        tb, -shear_stress,
-        B, plane_angle+90,
-        sm, (normal_stress+normal_stress_perpendicular)/2,
-        rValue, SQRT((normal_stress-normal_stress_perpendicular)^2/4+shear_stress^2),
-        ar, IF(plane_angle=0, 0.000001, RADIANS(plane_angle)),
-        am, 2*(sm-normal_stress)*COS(ar)-2*shear_stress*SIN(ar),
-        sp, normal_stress+am*COS(ar),
-        tp, shear_stress+am*SIN(ar),
-        s1_, sm+rValue,
-        s3_, sm-rValue,
-        a1_, DEGREES(ATAN2(s1_-sp, -tp)),
-        a3_, DEGREES(ATAN2(s3_-sp, -tp)),
-        ap, DEGREES(ATAN2(sm-sp, -tp))+90,
-        header, {"", "Normal stress", "Shear stress", "Surface orientation (deg)"},
-        VSTACK(HSTACK("Center =", sm, "", ""), HSTACK("Radius =", rValue, "", ""), HSTACK(header), HSTACK("Stress b", normal_stress_perpendicular, tb, B), HSTACK("Pole", sp, tp, ap), HSTACK("Major principal stress", s1_, 0, a1_), HSTACK("Minor principal stress", s3_, 0, a3_))
-    ));
+/** Mohr-Coulomb failure circle through a known stress on surface a: centre, radius, pole, principal and failure stresses (labelled table). passive omitted = active. */
+stress_Mohr_failure = LAMBDA(normal_stress_a,shear_stress_a,orientation_a,friction_angle,cohesion,[passive],LET(wrap,LAMBDA(x,90-MOD(90-x,180)),sa,normal_stress_a,ta,shear_stress_a,aa,orientation_a,phi,friction_angle,coh,cohesion,sgn,IF(ISOMITTED(passive),-1,1),cm,sa/cosd(phi)^2+coh*tand(phi)+sgn*SQRT((coh+sa*tand(phi))^2-ta^2)/cosd(phi),rd,SQRT((sa-cm)^2+ta^2),pole,Stress_Mohr(sa,ta,aa,cm),sp,INDEX(pole,1),tp,INDEX(pole,2),s1_,cm+rd,s3_,cm-rd,ap,wrap(atan2d(-tp,cm-sp)+90),tol,0.000000001*rd,a1_,IF(ABS(s1_-sp)+ABS(tp)<=tol,ap,wrap(atan2d(-tp,s1_-sp))),a3_,IF(ABS(s3_-sp)+ABS(tp)<=tol,ap,wrap(atan2d(-tp,s3_-sp))),sf,cm*cosd(phi)^2-coh*sind(2*phi)/2,tfp,coh*cosd(phi)^2+cm*sind(phi)*cosd(phi),tfn,-tfp,afp,IF(ABS(sf-sp)+ABS(tfp-tp)<=tol,ap,wrap(atan2d(tfp-tp,sf-sp))),afn,IF(ABS(sf-sp)+ABS(tfn-tp)<=tol,ap,wrap(atan2d(tfn-tp,sf-sp))),header,{"","Normal stress","Shear stress","Surface orientation (deg)"},VSTACK(HSTACK("Center =",cm,"",""),HSTACK("Radius =",rd,"",""),header,HSTACK("Pole",sp,tp,ap),HSTACK("Major principal stress",s1_,0,a1_),HSTACK("Minor principal stress",s3_,0,a3_),HSTACK("Minor principal stress",s3_,0,a3_),HSTACK("Failure stress",sf,tfp,afp),HSTACK("Failure stress",sf,tfn,afn))));
 
-/** Plotting points {σ, τ} of a Mohr circle with centre sm and radius rValue (header + 21 points). */
-stress_Mohrcircle = LAMBDA(circle_centre, circle_radius,
-    LET(
-        a, SEQUENCE(21)*PI()/10,
-        s, circle_centre+circle_radius*COS(a),
-        t, circle_radius*SIN(a),
-        header, {"sig", "tau"},
-        VSTACK(header, HSTACK(s, t))
-    ));
+/** Mohr circle, pole and principal stresses from the stress on surface a and the normal stress on surface b (labelled table). Orientations in deg, counterclockwise from x. */
+stress_Mohr_pole = LAMBDA(normal_stress_a,shear_stress_a,orientation_a,normal_stress_b,[orientation_b],LET(wrap,LAMBDA(x,90-MOD(90-x,180)),sa,normal_stress_a,ta,shear_stress_a,sb,normal_stress_b,aa,orientation_a,ab,IF(ISOMITTED(orientation_b),aa+90,orientation_b),td,2*(aa-ab),dm,(sb-sa-ta*sind(td))/(1-cosd(td)),cm,sa+dm,tb,dm*sind(td)+ta*cosd(td),rd,SQRT(dm^2+ta^2),pole,Stress_Mohr(sa,ta,aa,cm),sp,INDEX(pole,1),tp,INDEX(pole,2),s1_,cm+rd,s3_,cm-rd,ap,wrap(atan2d(-tp,cm-sp)+90),tol,0.000000001*rd,a1_,IF(ABS(s1_-sp)+ABS(tp)<=tol,ap,wrap(atan2d(-tp,s1_-sp))),a3_,IF(ABS(s3_-sp)+ABS(tp)<=tol,ap,wrap(atan2d(-tp,s3_-sp))),header,{"","Normal stress","Shear stress","Surface orientation (deg)"},VSTACK(HSTACK("Center =",cm,"",""),HSTACK("Radius =",rd,"",""),header,HSTACK("Stress b",sb,tb,wrap(ab)),HSTACK("Pole",sp,tp,ap),HSTACK("Major principal stress",s1_,0,a1_),HSTACK("Minor principal stress",s3_,0,a3_))));
+
+/** Plotting points {sigma, tau} of a Mohr circle (header + points): full circle, or the upper half if upper_half is TRUE. */
+stress_Mohrcircle = LAMBDA(circle_center,circle_radius,[number_of_points],[upper_half],LET(cm,circle_center,rd,circle_radius,n,IF(ISOMITTED(number_of_points),20,number_of_points),span,IF(ISOMITTED(upper_half),360,IF(upper_half,180,360)),t,SEQUENCE(n+1,1,0)*span/n,VSTACK({"sig","tau"},HSTACK(cm+rd*cosd(t),rd*sind(t)))));
 
 /** Weights of the readings of a curve: half the scaled length of the curve to the two neighbors of each reading. */
 spacing_weights = LAMBDA(x,y,LET(xx,TOCOL(x),yy,TOCOL(y),seg,SQRT(((DROP(xx,1)-DROP(xx,-1))/MAX(ABS(xx)))^2+((DROP(yy,1)-DROP(yy,-1))/MAX(ABS(yy)))^2),(VSTACK(0,seg)+VSTACK(seg,0))/2));
+
+/** Normal and shear stress (Mohr sign convention) on a surface of given orientation (deg), from a 2x2 Cauchy stress matrix. */
+stress_normal_shear = LAMBDA(stress_matrix,surface_orientation,LET(a,surface_orientation,n,VSTACK(sind(a),-cosd(a)),t,VSTACK(-cosd(a),-sind(a)),MMULT(TRANSPOSE(n),MMULT(stress_matrix,HSTACK(n,t)))));
+
+/** Principal stresses and their orientations from a 2x2 symmetric stress matrix (labelled table). Surface orientation = normal orientation + 90 deg. */
+stress_principal = LAMBDA(stress_matrix,LET(sx,INDEX(stress_matrix,1,1),sy,INDEX(stress_matrix,2,2),txy,INDEX(stress_matrix,1,2),cm,(sx+sy)/2,rd,SQRT(((sx-sy)/2)^2+txy^2),nrm,IFERROR(atan2d(2*txy,sx-sy)/2,0)+{0;90},VSTACK({"","Principal stress","Normal orientation (deg)","Surface orientation (deg)"},HSTACK({"Major principal stress";"Minor principal stress"},cm+{1;-1}*rd,90-MOD(90-nrm,180),90-MOD(-nrm,180)))));
+
+/** Total vertical stress at each depth of a table (depth increasing, a depth may repeat); each interval uses the unit weight of the row above it. */
+total_stress_profile = LAMBDA(depth,unit_weight,[surcharge],LET(q,IF(ISOMITTED(surcharge),0,surcharge),dz,depth-VSTACK(TAKE(depth,1),DROP(depth,-1)),q+SCAN(0,VSTACK(0,DROP(unit_weight,-1))*dz,LAMBDA(a,v,a+v))));
+
+/** Results table of a triaxial test {axial strain %; second column; q; t = q/2; s'; t/s'} trimmed to the data, from q and s' - t. */
+triaxial_table = LAMBDA(strain_a, second_column, q_dev, s_minus_t, ref, LET(t_dev, q_dev/2, s_eff, s_minus_t+t_dev, trim_rows(HSTACK(strain_a, second_column, q_dev, t_dev, s_eff, t_dev/s_eff), ref)));
+
+/** Unit weight of water used by default throughout the library: 9.81 kN/m3. */
+unit_weight_water = LAMBDA(9.81);
+
+/** Chart data {label, x, y} for a retaining wall: wall, soil block, base pressure, lateral and water pressures, resultant, thrust and failure wedge. */
+wall_plot_data = LAMBDA(dims,[qmax],[qmin],[e],[Rxy],[Pa],[Pa_xy],[wedge],[backslope],[zlat],[plat],[uw],[out],LET(dv,TOCOL(dims),B,INDEX(dv,1),H,INDEX(dv,2),tf,INDEX(dv,3),ttop,INDEX(dv,4),toe,INDEX(dv,5),isG,ROWS(dv)>=6,bt,IF(isG,INDEX(dv,6),90),xt,IF(isG,B-H*TAN(RADIANS(bt-90))-ttop,toe),xb,toe+ttop,sl,IF(ISOMITTED(backslope),0,backslope),qa,IF(ISOMITTED(qmax),0,qmax),qb,IF(ISOMITTED(qmin),0,qmin),ee,IF(ISOMITTED(e),0,e),o,IF(ISOMITTED(out),0,out),px,IF(isG,VSTACK(0,B,xt+ttop,xt,toe,0),VSTACK(0,B,B,xb,xb,toe,toe,0)),py,IF(isG,VSTACK(0,0,H,H,tf,tf),VSTACK(0,0,tf,tf,H,H,tf,tf)),ytop,H+(B-xb)*TAN(RADIANS(sl)),sx,VSTACK(xb,B,B,xb),sy,VSTACK(tf,tf,ytop,H),cxy,LAMBDA(qx,qy,LET(nqx,VSTACK(DROP(qx,1),TAKE(qx,1)),nqy,VSTACK(DROP(qy,1),TAKE(qy,1)),kk,qx*nqy-nqx*qy,aa,SUM(kk)/2,HSTACK(SUM((qx+nqx)*kk)/(6*aa),SUM((qy+nqy)*kk)/(6*aa)))),blk,LAMBDA(lab,xx,yy,HSTACK(IF(SEQUENCE(ROWS(xx))=1,lab,""),xx,yy)),sep,{"","",""},wc,cxy(px,py),sc,cxy(sx,sy),wall,blk("Wall",VSTACK(px,TAKE(px,1)),VSTACK(py,TAKE(py,1))),cen,blk("Wall centroid",INDEX(wc,1,1),INDEX(wc,1,2)),soil,VSTACK(blk("Soil block",VSTACK(sx,TAKE(sx,1)),VSTACK(sy,TAKE(sy,1))),sep,blk("Soil block centroid",INDEX(sc,1,1),INDEX(sc,1,2))),qmx,MAX(ABS(qa),ABS(qb)),hasR,NOT(ISOMITTED(Rxy)),rv,IF(hasR,TOROW(Rxy),{0,0}),rfx,INDEX(rv,1,1),rfy,INDEX(rv,1,2),hasA,NOT(ISOMITTED(Pa)),av,IF(hasA,TOROW(Pa),{0,0}),afx,INDEX(av,1,1),afy,INDEX(av,1,2),ap,IF(ISOMITTED(Pa_xy),{0,0},TOROW(Pa_xy)),ax,INDEX(ap,1,1),ay,INDEX(ap,1,2),fmag,MAX(SQRT(rfx^2+rfy^2),SQRT(afx^2+afy^2)),fs,IF(fmag>0,H/2/fmag,IF(qmx>0,H/3/qmx,1)),pres,blk("Base pressure",VSTACK(0,B,B,0,0),VSTACK(0,0,-fs*qb,-fs*qa,0)),hasZ,NOT(ISOMITTED(zlat)),zz,IF(hasZ,TOCOL(zlat),{0}),nz,ROWS(zz),lsig,IF(ISOMITTED(plat),0*zz,TOCOL(plat)),wv,IF(ISOMITTED(uw),0*zz,TOCOL(uw)),ztop,ytop-INDEX(zz,1),zbot,ytop-INDEX(zz,nz),lat,blk("Lateral earth pressure",VSTACK(B,B+fs*lsig,B,B),VSTACK(ztop,ytop-zz,zbot,ztop)),wat,blk("Water pressure",VSTACK(B,B+fs*wv,B,B),VSTACK(ztop,ytop-zz,zbot,ztop)),rblk,blk("Resultant",VSTACK(B/2-ee-fs*rfx,B/2-ee),VSTACK(-fs*rfy,0)),ablk,blk("Active thrust",VSTACK(ax-fs*afx,ax),VSTACK(ay-fs*afy,ay)),hasP,NOT(ISOMITTED(wedge)),gv,IF(hasP,TOCOL(wedge),{0;0}),nw,ROWS(gv),wl,IF(nw>=4,INDEX(gv,2),0),ww,INDEX(gv,IF(nw>=4,3,1)),wq,IF(nw>=4,INDEX(gv,4),IF(nw>=2,INDEX(gv,2),0)),xtc,xt+ttop,tx,xtc+wl*COS(RADIANS(sl)),ty,H+wl*SIN(RADIANS(sl)),wblk,blk("Failure wedge",VSTACK(B,xtc,tx,B),VSTACK(0,H,ty,0)),pblk,VSTACK(blk("Polygon: wedge weight W",{0;0},VSTACK(0,-ww)),sep,blk("Polygon: surcharge Q",{0;0},VSTACK(-ww,-ww-wq)),sep,blk("Polygon: reaction R",VSTACK(0,afx),VSTACK(-ww-wq,afy)),sep,blk("Polygon: active thrust Pa",VSTACK(afx,0),VSTACK(afy,0))),acen,VSTACK(wall,sep,cen),asoil,IF(isG,acen,VSTACK(acen,sep,soil)),apres,IF(qmx>0,VSTACK(asoil,sep,pres),asoil),alat,IF(hasZ,VSTACK(apres,sep,lat),apres),awat,IF(AND(hasZ,NOT(ISOMITTED(uw))),VSTACK(alat,sep,wat),alat),ares,IF(hasR,VSTACK(awat,sep,rblk),awat),aact,IF(hasA,VSTACK(ares,sep,ablk),ares),apoly,IF(hasP,VSTACK(aact,sep,pblk),aact),awedge,IF(AND(isG,nw>=4),VSTACK(apoly,sep,wblk),apoly),res,IF((awedge="")*(SEQUENCE(1,3)>1),NA(),awedge),SWITCH(o,1,HSTACK(px,py),2,HSTACK(sx,sy),res)));
 
 /** Weighted least-squares line of y against x: {slope; intercept}. */
 weighted_slope = LAMBDA(y,x,weights,LET(yy,TOCOL(y),xx,TOCOL(x),w,TOCOL(weights),x_m,SUM(w*xx)/SUM(w),y_m,SUM(w*yy)/SUM(w),b,SUM(w*(xx-x_m)*(yy-y_m))/SUM(w*(xx-x_m)^2),VSTACK(b,y_m-b*x_m)));
@@ -782,7 +858,7 @@ vector_line = LAMBDA(ptA, ptB, sigA, sigB, M, s,
 /** Hydrostatic pore pressure at depth below the water table (0 above it). Optional unitWeight, default 9.81 kN/m³. */
 water_pressure = LAMBDA(depth, waterTableDepth, [unitWeight],
     LET(
-        gw, IF(ISOMITTED(unitWeight), 9.81, unitWeight),
+        gw, IF(ISOMITTED(unitWeight), unit_weight_water(), unitWeight),
         IF(depth>=waterTableDepth, gw*(depth-waterTableDepth), 0)
     ));
 
@@ -1062,8 +1138,8 @@ LET(L, embedded_length, e, load_height, b, diameter,
  zr, IF(AND(kind <> "l", ISNUMBER(depth)), depth, bottom),
  soil, LAMBDA(top, low, lateralpile_soil_resistance(top, low, b, undrained_strength, friction_angle, unit_weight)),
  down, soil(0, zv),
- to_rotation, IF(zr > zv, VSTACK(down, DROP(soil(zv, zr), 1)), down),
- table, IF(zr < bottom, VSTACK(to_rotation, soil(zr, bottom) * {1, -1}), to_rotation),
+ to_rotation, IF(AND(zr > zv), VSTACK(down, DROP(soil(zv, zr), 1)), down),
+ table, IF(AND(zr < bottom), VSTACK(to_rotation, soil(zr, bottom) * {1, -1}), to_rotation),
  IF(e = 0, table, VSTACK(HSTACK(-e, 0), table))));
 
 /** Integrates a pressure table from the head: shear V = lateral_load and moment = head_moment at the top; optional toe_force at the tip. Returns Depth, Pressure, Shear, Moment; the bottom row checks equilibrium. Uses shear_moment_profile. */
@@ -1136,14 +1212,8 @@ pile_capacity_CPT_Schmertman = LAMBDA(z_qc_fs_soil, A, p, L, pile,
 /** Shaft resistance by the α method. Inputs: z, Su columns, pa atmospheric pressure, p perimeter, L length, author (terzaghi, reese). */
 pile_shaft_alpha = LAMBDA(z, Su, pa, p, L, author,
     LET(
-        authors, {"terzaghi", "reese"},
-        a, IFERROR(XMATCH(LOWER(author), authors, 1), 0),
-        Sa, Su/pa,
-        at, -0.0744*Sa^3+0.477*Sa^2-1.0243*Sa+1.0924,
-        alpha, IFS(a=1, IF(at<1, at, 1), a=2, IF(Sa<=1.5, 0.55, IF(Sa<2.5, 0.55-0.1*(Sa-1.5), 0.45)), TRUE, 0),
-        fn, (DROP(alpha*Su, 1)+DROP(alpha*Su, -1))/2,
-        dz, DROP(z, 1)-DROP(z, -1),
-        qu, p*SUM(FILTER(fn*dz, DROP(z, 1)<=L)),
+        alpha, pile_sidefriction_alpha(Su/pa, author),
+        qu, p*integrate_trapezoid(z, alpha*Su, , L),
         label, {"Ultimate shaft resistance ="},
         HSTACK(label, qu)
     ));
@@ -1157,20 +1227,16 @@ pile_sidefriction_alpha = LAMBDA(Su, author,
         IFS(a=1, IF(at<1, at, 1), a=2, IF(Su<=1.5, 0.55, IF(Su<2.5, 0.55-0.1*(Su-1.5), 0.45)), TRUE, 0)
     ));
 
-/** λ coefficient for pile shaft friction (Vijayvergiya–Focht chart fit). Input: D_ pile length in m (or ft if ft is supplied). */
-pile_sidefriction_lambda = LAMBDA(D_, [ft],
-    LET(
-        d, IF(ISOMITTED(ft), 1/0.3048, 1)*D_,
-        0.091+23.37*(d+27.05)^(-1.227)
-    ));
+/** Lambda coefficient for pile shaft friction: power-law fit to 45 field points, lambda = 0.5768 L^-0.4017, L in m (R2 = 0.857, valid for L about 2.7-66 m). */
+pile_sidefriction_lambda = LAMBDA(D_,[ft],LET(L,IF(ISOMITTED(ft),1,0.3048)*D_,0.5768*L^(-0.4017)));
 
 /** Meyerhof ultimate tip pressure. Inputs: pa atmospheric pressure, cValue cohesion, phi (deg). */
 pile_tip_Meyerhof = LAMBDA(pa, cValue, phi,
     LET(
         f, RADIANS(phi),
-        Nq, (1+SIN(f))/(1-SIN(f))*EXP(5*PI()/3*TAN(f)),
-        ft, IF(phi=0, 0.1, f),
-        Nc, MAX(9, (Nq-1)/TAN(ft)),
+        factors, pile_tip_meyerhof_factor(phi),
+        Nq, INDEX(factors, 1),
+        Nc, INDEX(factors, 2),
         label, {"Ultimate tip pressure ="},
         qu, cValue*Nc+pa*Nq*TAN(f)/2,
         HSTACK(label, qu)
@@ -1180,7 +1246,7 @@ pile_tip_Meyerhof = LAMBDA(pa, cValue, phi,
 pile_tip_meyerhof_factor = LAMBDA(phi,
     LET(
         f, RADIANS(phi),
-        Nq, (1+SIN(f))/(1-SIN(f))*EXP(5*PI()/3*TAN(f)),
+        Nq, Rankine_Kp(phi)*EXP(5*PI()/3*TAN(f)),
         ft, IF(phi=0, 0.1, f),
         Nc, MAX(9, (Nq-1)/TAN(ft)),
         VSTACK(Nq, Nc)
@@ -1200,8 +1266,9 @@ pile_tip_vesic = LAMBDA(sv, pa, cValue, [phi_], [Dr_],
         Ir, Gs/(cValue+sm*TAN(f)),
         ev, IF(phi=0, 0, 0.005*(1-(phi-25)/20)*sv/pa),
         Irr, IF(phi=0, 305.06*cValue/pa-12.5, Ir/(1+ev*Ir)),
-        Nq, IF(phi=0, 1, 3/(3-SIN(f))*EXP((PI()/2-f)*TAN(f))*TAN(PI()/4+f/2)^2*Irr^(4/3*SIN(f)/(1+SIN(f)))),
-        Nc, IF(phi=0, 4/3*(LN(Irr)+1)+PI()/2+1, (Nq-1)/TAN(f)),
+        factors, pile_tip_vesic_factor(phi, Irr),
+        Nq, INDEX(factors, 1),
+        Nc, INDEX(factors, 2),
         qu, cValue*Nc+sm*Nq,
         label, {"Ultimate pressure =";"Nq =";"Nc =";"Reduced rigidity index Irr =";"Mean stress ="},
         HSTACK(label, VSTACK(qu, Nq, Nc, Irr, sm))
@@ -1211,7 +1278,7 @@ pile_tip_vesic = LAMBDA(sv, pa, cValue, [phi_], [Dr_],
 pile_tip_vesic_factor = LAMBDA(phi, Ir,
     LET(
         f, RADIANS(phi),
-        Nq, 3/(3-SIN(f))*EXP((PI()/2-f)*TAN(f))*TAN(PI()/4+f/2)^2*Ir^(4/3*SIN(f)/(1+SIN(f))),
+        Nq, 3/(3-SIN(f))*EXP((PI()/2-f)*TAN(f))*Rankine_Kp(phi)*Ir^(4/3*SIN(f)/(1+SIN(f))),
         Nc, IF(phi=0, 4/3*(LN(Ir)+1)+PI()/2+1, (Nq-1)/TAN(f)),
         VSTACK(Nq, Nc)
     ));
@@ -1236,18 +1303,7 @@ PMT_bearing_limitPressure = LAMBDA(z, pl, B, D,
     ));
 
 /** Ménard ultimate bearing pressure from pressuremeter data. Inputs: z, pl columns, B, D, L, soil category (I, II, III, IIIA), g unit weight. */
-PMT_bearing_Menard = LAMBDA(z, pl, B, D, L, soil, g,
-    LET(
-        pleDe, PMT_bearing_limitPressure(z, pl, B, D),
-        ple, INDEX(pleDe, 1),
-        De, INDEX(pleDe, 2),
-        rValue, B/2,
-        H, De/rValue,
-        k, PMT_bearing_Menard_k(H, B/L, soil),
-        qu, k*ple+De*g,
-        label, {"Ultimate pressure =";"Pressure limit ple=";"Factor k ="},
-        HSTACK(label, VSTACK(qu, ple, k))
-    ));
+PMT_bearing_Menard = LAMBDA(z, pl, B, D, L, soil, g, PMT_bearing(z, pl, B, D, L, soil, g, "menard"));
 
 /** Ménard bearing factor k, interpolated between strip and square. Inputs: H = De/(B/2), BL = B/L, soil category (I, II, III, IIIA). */
 PMT_bearing_Menard_k = LAMBDA(H, BL, soil,
@@ -1408,14 +1464,7 @@ slope_friction_circle_fct = LAMBDA(FS, f, coh, w, kr, rValue, OD, DM, alpha, Lc,
 slope_friction_circle_Taylor = LAMBDA(t, opt, IF(opt=1, SQRT(2)*(1-t^2/PI()^2)/SQRT(1+COS(t)), t/2/SIN(t/2)));
 
 /** Residual FS − FSc for the friction circle method (same inputs as slope_friction_circle_fct). */
-slope_friction_FS = LAMBDA(FS, f, coh, w, kr, rValue, a, DM, alpha, ab,
-    LET(
-        fd, ATAN(TAN(f)/FS),
-        Rf, kr*rValue*SIN(fd),
-        beta, 2*ATAN((-DM+SQRT(a^2+DM^2-Rf^2))/(a+Rf)),
-        t, w*SIN(beta)/COS(alpha-beta),
-        FS-ABS(coh*ab/t)
-    ));
+slope_friction_FS = LAMBDA(FS, f, coh, w, kr, rValue, a, DM, alpha, ab, FS-ABS(slope_friction_circle_fct(FS, f, coh, w, kr, rValue, a, DM, alpha, ab)));
 
 /** Log-spiral slip surface: factor of safety, centroid, weight, entry/exit points, resisting and driving moments. Inputs: pl ground polyline, pt spiral centre, rValue, phi, coh, g. */
 slope_logSpiral = LAMBDA(pl, pt, rValue, phi, coh, g,
@@ -1517,10 +1566,12 @@ Step_table = LAMBDA(x, y,
     ));
 
 // Sources: Axial_Piles_2024.xlsx, Bearing_CPT_2024.xlsx, Bearing_PMT_2024.xlsx, Bearing_SPT_2024.xlsx, CPT_settlement_2024.xlsx, PMT_settlement_2025.xlsx, Sieve_Examples_2024.xlsx
+
 /** Grain-size analysis: {D10; D30; D60 (mm); Cu; Cc; % clay; % silt; % sand; % gravel}. fraction_limits: grain sizes (mm) separating clay, silt, sand, gravel and cobbles, {0.005; 0.075; 4.75; 75} by default. out_of_range: "error" (#N/A where the curve was not measured, default), "clamp" or "extrapolate", as in interpolate. */
 grain_size_analysis = LAMBDA(grain_sizes,percent_finer,[fraction_limits],[out_of_range],LET(limits,IF(ISOMITTED(fraction_limits),{0.005;0.075;4.75;75},fraction_limits),mode,IF(ISOMITTED(out_of_range),"error",out_of_range),grain_size_at,LAMBDA(percent,interpolate(percent,percent_finer,grain_sizes,"logy",mode)),finer_at,LAMBDA(grain_size,interpolate(grain_size,grain_sizes,percent_finer,"logx",mode)),d_10,grain_size_at(10),d_30,grain_size_at(30),d_60,grain_size_at(60),finer,MAP(limits,finer_at),VSTACK(d_10,d_30,d_60,d_60/d_10,d_30^2/(d_10*d_60),INDEX(finer,1),DROP(finer,1)-DROP(finer,-1))));
 
 // Sources: Axial_Piles_2024.xlsx
+
 /** Pile capacity in clay by the α method with tip 9·Su·A: {ultimate; shaft; tip}. Inputs: zSu (depth, Su), pa, a tip area, p perimeter, L, author (terzaghi, reese), optional D_ top depth. */
 pile_capacity_alpha = LAMBDA(zSu, pa, a, p, L, author, [D_],
     LET(
@@ -1530,15 +1581,8 @@ pile_capacity_alpha = LAMBDA(zSu, pa, a, p, L, author, [D_],
         Dt, d+L,
         z, SORT(UNIQUE(VSTACK(z_, d, Dt))),
         Su, Interpolate(z, z_, Su_),
-        authors, {"terzaghi", "reese"},
-        au, IFERROR(XMATCH(LOWER(author), authors, 1), 0),
-        Sa, Su/pa,
-        at, -0.0744*Sa^3+0.477*Sa^2-1.0243*Sa+1.0924,
-        alpha, IFS(au=1, IF(at<1, at, 1), au=2, IF(Sa<=1.5, 0.55, IF(Sa<2.5, 0.55-0.1*(Sa-1.5), 0.45)), TRUE, 0),
-        fn, (DROP(alpha*Su, 1)+DROP(alpha*Su, -1))/2,
-        zd, DROP(z, 1),
-        dz, zd-DROP(z, -1),
-        Qs, p*SUM(FILTER(fn*dz, (zd>d)*(zd<=Dt))),
+        alpha, pile_sidefriction_alpha(Su/pa, author),
+        Qs, p*integrate_trapezoid(z, alpha*Su, d, Dt),
         Sut, Interpolate(Dt, z, Su),
         Qt, 9*Sut*a,
         label, {"Ultimate pile capacity =";"Ultimate shaft capacity =";"Ultimate tip capacity ="},
@@ -1546,6 +1590,7 @@ pile_capacity_alpha = LAMBDA(zSu, pa, a, p, L, author, [D_],
     ));
 
 // Sources: Axial_Piles_2024.xlsx
+
 /** LCPC (Bustamante–Gianeselli) CPT pile capacity: ultimate, shaft, tip, average qc at tip, average qs, kc. Inputs: table (z, qc, soil), a tip area, p perimeter, L, pile type. */
 pile_capacity_CPT_LCPC = LAMBDA(z_qc_soil, a, p, L, pile,
     LET(
@@ -1563,8 +1608,7 @@ pile_capacity_CPT_LCPC = LAMBDA(z_qc_soil, a, p, L, pile,
         kc, XLOOKUP(L, z, CHOOSECOLS(cls, 2), "", 1),
         zd, DROP(z, 1),
         dz, zd-DROP(z, -1),
-        qca, (DROP(qc, 1)+DROP(qc, -1))/2,
-        qce, SUM(FILTER(qca*dz, (zd>Lt)*(zd<=Lb)))/Dt,
+        qce, integrate_trapezoid(z, qc, Lt, Lb)/Dt,
         Qt, a*kc*qce,
         beta, CHOOSECOLS(cls, 3),
         qmax, CHOOSECOLS(cls, 4),
@@ -1577,6 +1621,7 @@ pile_capacity_CPT_LCPC = LAMBDA(z_qc_soil, a, p, L, pile,
     ));
 
 // Sources: Axial_Piles_2024.xlsx
+
 /** Fellenius β-method pile capacity: {ultimate; shaft; tip}. Inputs: table (z, phi, σ'v, soil), a tip area, p perimeter, L, optional D_ top depth. */
 pile_capacity_Fellenius = LAMBDA(z_phi_sv_soil, a, p, L, [D_],
     LET(
@@ -1597,15 +1642,13 @@ pile_capacity_Fellenius = LAMBDA(z_phi_sv_soil, a, p, L, [D_],
         Nt, Interpolate(Dt, z, Ns),
         svt, Interpolate(Dt, z, sv),
         Qt, Nt*svt*a,
-        zd, DROP(z, 1),
-        dz, zd-DROP(z, -1),
-        fn, (DROP(beta*sv, 1)+DROP(beta*sv, -1))/2,
-        Qs, p*SUM(FILTER(fn*dz, (zd>d)*(zd<=Dt))),
+        Qs, p*integrate_trapezoid(z, beta*sv, d, Dt),
         label, {"Ultimate pile capacity =";"Shaft capacity =";"Tip capacity ="},
         HSTACK(label, VSTACK(Qt+Qs, Qs, Qt))
     ));
 
 // Sources: Axial_Piles_2024.xlsx
+
 /** LCPC pressuremeter pile capacity: {ultimate; shaft; tip}. Inputs: table (z, pl, σv, soil), a tip area, p perimeter, L, pile type. */
 pile_capacity_PMT_LCPC = LAMBDA(z_pl_sv_soil, a, p, L, pile,
     LET(
@@ -1625,16 +1668,14 @@ pile_capacity_PMT_LCPC = LAMBDA(z_pl_sv_soil, a, p, L, pile,
         Qt, qu*a,
         ic, CHOOSECOLS(cls, 2),
         fs, PMT_shaftFriction(pl, ic),
-        fsa, (DROP(fs, 1)+DROP(fs, -1))/2,
-        zd, DROP(z, 1),
-        dz, zd-DROP(z, -1),
-        Qs, p*SUM(FILTER(fsa*dz, (zd>=0)*(zd<=L))),
+        Qs, p*integrate_trapezoid(z, fs, , L),
         label, {"Ultimate capacity =";"Shaft capacity =";"Tip capacity ="},
         HSTACK(label, VSTACK(Qt+Qs, Qs, Qt))
     ));
 
 // Sources: Axial_Piles_2024.xlsx
 // Sources: Axial_Piles_2024.xlsx
+
 /** Shaft capacity by the λ method: capacity, λ, average Su and σ'v. Inputs: table (z, Su, σ'v), p perimeter, L (m, or ft if ft is supplied). */
 pile_shaft_lambda = LAMBDA(z_Su_sv, p, L, [ft],
     LET(
@@ -1644,24 +1685,22 @@ pile_shaft_lambda = LAMBDA(z_Su_sv, p, L, [ft],
         z, SORT(UNIQUE(VSTACK(z_, L))),
         Su, Interpolate(z, z_, Su_),
         sv, Interpolate(z, z_, sv_),
-        d, IF(ISOMITTED(ft), 1/0.3048, 1)*L,
-        lmbda, 0.091+23.37*(d+27.05)^(-1.227),
-        dz, DROP(z, 1)-DROP(z, -1),
-        Sa, (DROP(Su, 1)+DROP(Su, -1))/2,
-        sva, (DROP(sv, 1)+DROP(sv, -1))/2,
-        Sav, SUM(FILTER(Sa*dz, DROP(z, 1)<=L)),
-        svav, SUM(FILTER(sva*dz, DROP(z, 1)<=L)),
+        lmbda, IF(ISOMITTED(ft), pile_sidefriction_lambda(L), pile_sidefriction_lambda(L, ft)),
+        Sav, integrate_trapezoid(z, Su, , L),
+        svav, integrate_trapezoid(z, sv, , L),
         qu, lmbda*(2*Sav+svav)*p,
         label, {"Pile shaft capacity =";"Lambda =";"Average undrained shear strength =";"Average vertical effective stress ="},
         HSTACK(label, VSTACK(qu, lmbda, Sav/L, svav/L))
     ));
 
 // Sources: Axial_Piles_2024.xlsx
+
 /** LCPC unit shaft friction (MPa) from limit pressure pl (MPa) on curve i (1–7). Accepts columns. */
 PMT_shaftFriction = LAMBDA(pl, i, IFS(i=1, Interpolate(pl, {0.2, 0.4, 1, 1.4, 5}, {0, 0.018, 0.035, 0.037, 0.04}), i=2, Interpolate(pl, {0.2, 0.6, 1, 1.4, 1.7, 5}, {0, 0.04, 0.06, 0.07, 0.08, 0.08}), i=3, Interpolate(pl, {0.2, 0.8, 1.7, 2, 2.4, 5}, {0, 0.07, 0.11, 0.118, 0.12, 0.12}), i=4, Interpolate(pl, {0.2, 1, 1.4, 1.8, 2.2, 2.6, 3, 5}, {0, 0.09, 0.117, 0.135, 0.15, 0.158, 0.16, 0.16}), i=5, Interpolate(pl, {0.2, 1.6, 5}, {0, 0.16, 0.26}), i=6, Interpolate(pl, {0, 1.4, 5}, {0.04, 0.18, 0.3}), i=7, Interpolate(pl, {0, 2.6}, {0.04, 0.3}), TRUE, 0));
 
 // Sources: Bearing_CPT_2024.xlsx, Bearing_PMT_2024.xlsx, Bearing_SPT_2024.xlsx, CPT_settlement_2024.xlsx, PMT_settlement_2025.xlsx
 // Sources: Bearing_CPT_2024.xlsx, Bearing_PMT_2024.xlsx, Bearing_SPT_2024.xlsx, CPT_settlement_2024.xlsx, PMT_settlement_2025.xlsx
+
 /** Ménard shape coefficients λc, λd for L/B. opt_: "v" = λc, "d" = λd, omitted = {λc; λd}. Returns 0 if L/B < 1. */
 PMT_settlement_lambda = LAMBDA(LB, [opt_],
     LET(
@@ -1674,10 +1713,12 @@ PMT_settlement_lambda = LAMBDA(LB, [opt_],
     ));
 
 // Sources: PMT_settlement_2025.xlsx
+
 /** Alias of PMT_settlement_lambda: Ménard shape coefficients {λc; λd} for L/B. */
 PMT_lambda = LAMBDA(LB, PMT_settlement_lambda(LB, "a"));
 
 // Sources: PMT_settlement_2025.xlsx
+
 /** Ménard equivalent moduli Ec, Ed and limit pressure from 16 sub-layers below a footing (labelled table + layer values). Inputs: yEpl (depth, E, pl), B, D. */
 PMT_moduli = LAMBDA(yEpl, B, D,
     LET(
@@ -1700,19 +1741,12 @@ PMT_moduli = LAMBDA(yEpl, B, D,
     ));
 
 // Sources: Bearing_CPT_2024.xlsx, Bearing_PMT_2024.xlsx, Bearing_SPT_2024.xlsx, CPT_settlement_2024.xlsx
+
 /** Eurocode 7 pressuremeter bearing pressure: {qu; ple; k}. Inputs: z, pl columns, B, D, L, soil ("clay silt", "sand gravel", "chalk"), g unit weight. */
-PMT_bearing_Eurocode = LAMBDA(z, pl, B, D, L, soil, g,
-    LET(
-        pleDe, PMT_bearing_limitPressure(z, pl, B, D),
-        ple, INDEX(pleDe, 1),
-        De, INDEX(pleDe, 2),
-        k, PMT_bearing_eurocode_k(B, L, De, ple, soil),
-        qu, k*ple+De*g,
-        label, {"Ultimate pressure =";"Pressure limit ple=";"Factor k ="},
-        HSTACK(label, VSTACK(qu, ple, k))
-    ));
+PMT_bearing_Eurocode = LAMBDA(z, pl, B, D, L, soil, g, PMT_bearing(z, pl, B, D, L, soil, g, "eurocode"));
 
 // Sources: Bearing_CPT_2024.xlsx, Bearing_PMT_2024.xlsx, Bearing_SPT_2024.xlsx, CPT_settlement_2024.xlsx
+
 /** Eurocode 7 pressuremeter bearing factor k. Inputs: B, L, D embedment, pl limit pressure (MPa), soil_ ("clay silt", "sand gravel", "chalk"). */
 PMT_bearing_eurocode_k = LAMBDA(B, L, D, pl, soil_,
     LET(
@@ -1725,6 +1759,7 @@ PMT_bearing_eurocode_k = LAMBDA(B, L, D, pl, soil_,
     ));
 
 // Sources: Bearing_CPT_2024.xlsx, Bearing_PMT_2024.xlsx, Bearing_SPT_2024.xlsx, CPT_settlement_2024.xlsx
+
 /** Ménard settlement {sc; sd; total} from given moduli. Inputs: q net pressure, Ec, Ed, B, LB = L/B, ac, ad rheological factors, optional B0_ reference width (default 1). */
 PMT_settlement_basic = LAMBDA(q, Ec, Ed, B, LB, ac, ad, [B0_],
     LET(
@@ -1738,6 +1773,7 @@ PMT_settlement_basic = LAMBDA(q, Ec, Ed, B, LB, ac, ad, [B0_],
 
 // Sources: PMT_settlement_2025.xlsx
 // Preserved source behavior: supplying ft_ (even FALSE) selects B0=2; omission selects B0=0.6.
+
 /** Ménard settlement from a pressuremeter profile (labelled table: total, volumetric, deviatoric, α, λ, moduli). Inputs: q, yEpl (depth, E, pl), B, D, L, soil, ft_ (units flag). */
 PMT_settlement = LAMBDA(q, yEpl, B, D, L, soil, [ft_],
     LET(
@@ -1801,6 +1837,7 @@ LET(nsub, IF(ISOMITTED(subdivisions), 10, subdivisions),
  VSTACK({"Depth", "Pressure", "Shear", "Moment"}, shear_moment_diagram(depth, pressure, nsub, loads))));
 
 // Sources: SPT_2024.xlsx
+
 /** Allowable bearing pressure from a single SPT N value. Inputs: N, B, D (m), author: bowles, meyerhof, terzaghi. */
 SPT_bearing_direct = LAMBDA(N, B, D, author,
     LET(
@@ -1847,8 +1884,7 @@ seepage_psigrid = LAMBDA(xs,ys,H,[k],[psiref],[edge],LET(kv,IF(ISOMITTED(k),1,IF
 seepage_segprofile = LAMBDA(x_coordinates,y_coordinates,total_heads,x_start,y_start,x_end,y_end,[subdivisions],[permeability],[edge_rule],LET(np,IF(ISOMITTED(subdivisions),50,IF(subdivisions>0,subdivisions,50)),kv,IF(ISOMITTED(permeability),1,IF(permeability>0,permeability,1)),ev,IF(ISOMITTED(edge_rule),0,edge_rule),GX,seepage_gradgrid(x_coordinates,y_coordinates,total_heads,1,ev),GY,seepage_gradgrid(x_coordinates,y_coordinates,total_heads,2,ev),PS,seepage_psigrid(x_coordinates,y_coordinates,total_heads,kv,0,ev),L,SQRT((x_end-x_start)^2+(y_end-y_start)^2),tx,(x_end-x_start)/L,ty,(y_end-y_start)/L,s,SEQUENCE(np+1,1,0,L/np),px,x_start+s*tx,py,y_start+s*ty,hv,seepage_hxy(x_coordinates,y_coordinates,total_heads,px,py),vx,-kv*seepage_hxy(x_coordinates,y_coordinates,GX,px,py),vy,-kv*seepage_hxy(x_coordinates,y_coordinates,GY,px,py),vn,vx*ty-vy*tx,pv,seepage_hxy(x_coordinates,y_coordinates,PS,px,py),HSTACK(s,px,py,hv,vx,vy,vn,pv)));
 
 /** {length, h avg, h min, h max, Q=psi(B)-psi(A), vn avg} for segment A->B. seepage_segstats(xs,ys,H,xA,yA,xB,yB,[k],[n],[edge]) */
-seepage_segstats = LAMBDA(x_coordinates,y_coordinates,total_heads,x_start,y_start,x_end,y_end,[permeability],[subdivisions],[edge_rule],LET(kv,IF(ISOMITTED(permeability),0,permeability),nv,IF(ISOMITTED(subdivisions),0,subdivisions),ev,IF(ISOMITTED(edge_rule),0,edge_rule),P,seepage_segprofile(x_coordinates,y_coordinates,total_heads,x_start,y_start,x_end,y_end,nv,kv,ev),s,CHOOSECOLS(P,1),hv,CHOOSECOLS(P,4),pv,CHOOSECOLS(P,8),ds,DROP(s,1)-DROP(s,-1),L,MAX(s),Q,INDEX(pv,ROWS(pv))-INDEX(pv,1),HSTACK(L,SUM(ds*(DROP(hv,1)+DROP(hv,-1))/2)/L,MIN(hv),MAX(hv),Q,Q/L)));
-
+seepage_segstats = LAMBDA(x_coordinates,y_coordinates,total_heads,x_start,y_start,x_end,y_end,[permeability],[subdivisions],[edge_rule],LET(kv,IF(ISOMITTED(permeability),0,permeability),nv,IF(ISOMITTED(subdivisions),0,subdivisions),ev,IF(ISOMITTED(edge_rule),0,edge_rule),P,seepage_segprofile(x_coordinates,y_coordinates,total_heads,x_start,y_start,x_end,y_end,nv,kv,ev),s,CHOOSECOLS(P,1),hv,CHOOSECOLS(P,4),pv,CHOOSECOLS(P,8),ds,DROP(s,1)-DROP(s,-1),L,MAX(s),Q,INDEX(pv,ROWS(pv))-INDEX(pv,1),HSTACK(L,integrate_trapezoid(s,hv)/L,MIN(hv),MAX(hv),Q,Q/L)));
 
 /** Internal: TRUE if mesh cell (rw,cl) is soil (4 active corners, not a wall slot). seepage_cellok(xs,ys,H,rw,cl) */
 seepage_cellok = LAMBDA(xs,ys,H,rw,cl,LET(xv,TOCOL(xs),yv,TOCOL(ys),n,ROWS(xv),m,ROWS(yv),IF(OR(rw<1,cl<1,rw>m-1,cl>n-1),FALSE,IF(NOT(AND(ISNUMBER(INDEX(H,rw,cl)),ISNUMBER(INDEX(H,rw,cl+1)),ISNUMBER(INDEX(H,rw+1,cl)),ISNUMBER(INDEX(H,rw+1,cl+1)))),FALSE,LET(tx,0.25*MEDIAN(ABS(DROP(xv,1)-DROP(xv,-1))),ty,0.25*MEDIAN(ABS(DROP(yv,1)-DROP(yv,-1))),hA,INDEX(H,rw,cl),hB,INDEX(H,rw,cl+1),hC,INDEX(H,rw+1,cl),hD,INDEX(H,rw+1,cl+1),wx,AND(ABS(INDEX(xv,cl+1)-INDEX(xv,cl))<tx,hA<>hB,hC<>hD),wy,AND(ABS(INDEX(yv,rw+1)-INDEX(yv,rw))<ty,hA<>hC,hB<>hD),NOT(OR(wx,wy)))))));
@@ -1857,28 +1893,28 @@ seepage_cellok = LAMBDA(xs,ys,H,rw,cl,LET(xv,TOCOL(xs),yv,TOCOL(ys),n,ROWS(xv),m
 seepage_stencil = LAMBDA(old, a, b, cc, [d], [w],
     LET(
         avg, IF(ISOMITTED(d), (old + a + b + cc) / 4, (a + b + cc + d) / 4),
-        IF(OR(ISOMITTED(d), ISOMITTED(w)), avg, IF(w = 0, 0, old + w * (avg - old)))
+        IF(OR(ISOMITTED(d), ISOMITTED(w)), avg, seepage_relax(old, avg, w))
     ));
 
 /** No-flow edge (mirror). Five-node form: seepage_stencil1(old,n,ta,tb,[w]) - n = neighbour into the soil, ta, tb = neighbours along the edge; w as in seepage_stencil. The 3-argument form seepage_stencil1(n,ta,tb) still returns (2n+ta+tb)/4. */
 seepage_stencil1 = LAMBDA(old, n, ta, [tb], [w],
     LET(
         avg, IF(ISOMITTED(tb), (2 * old + n + ta) / 4, (2 * n + ta + tb) / 4),
-        IF(OR(ISOMITTED(tb), ISOMITTED(w)), avg, IF(w = 0, 0, old + w * (avg - old)))
+        IF(OR(ISOMITTED(tb), ISOMITTED(w)), avg, seepage_relax(old, avg, w))
     ));
 
 /** Outer corner between two no-flow edges. Five-node form: seepage_stencil2(old,a,b,[w]); w as in seepage_stencil. The 2-argument form seepage_stencil2(a,b) still returns (a+b)/2. */
 seepage_stencil2 = LAMBDA(old, a, [b], [w],
     LET(
         avg, IF(ISOMITTED(b), (old + a) / 2, (a + b) / 2),
-        IF(OR(ISOMITTED(b), ISOMITTED(w)), avg, IF(w = 0, 0, old + w * (avg - old)))
+        IF(OR(ISOMITTED(b), ISOMITTED(w)), avg, seepage_relax(old, avg, w))
     ));
 
 /** Re-entrant corner. Five-node form: seepage_stencil3(old,fa,fb,ha,hb,[w]) - fa, fb across full faces, ha, hb across half faces; w as in seepage_stencil. The 4-argument form seepage_stencil3(fa,fb,ha,hb) still returns (2fa+2fb+ha+hb)/6. */
 seepage_stencil3 = LAMBDA(old, fa, fb, ha, [hb], [w],
     LET(
         avg, IF(ISOMITTED(hb), (2 * old + 2 * fa + fb + ha) / 6, (2 * fa + 2 * fb + ha + hb) / 6),
-        IF(OR(ISOMITTED(hb), ISOMITTED(w)), avg, IF(w = 0, 0, old + w * (avg - old)))
+        IF(OR(ISOMITTED(hb), ISOMITTED(w)), avg, seepage_relax(old, avg, w))
     ));
 
 /** Classifies a CPT sounding: dqs = depth, qc, fs (3 columns), pa, n, g, gw, dw. Optional nscn = stress exponent for the Olsen SCN (default n). Returns Qn, Fr, SBT, SBT label, Ic, SBTIc, SBTIc label, Qn(Olsen), SCN, SCN label (Robertson and Olsen in one call */
@@ -1907,6 +1943,7 @@ bearing_capacity_inclined = LAMBDA(author,phi,coh,q,gam,B,H,[V],[L],[D],[eB],[eL
 
 // ===== MSE walls =====
 // Sources: MSE_WallsDesign2026_geoXL.xlsx
+
 /** MSE wall reinforcement depths (column). layout 0 (default): z = (i - 0.5)·Sv, i = 1..ROUND(H/Sv); layout 1: z = i·Sv, plus z = H if the last level is above the base. */
 mse_levels = LAMBDA(H, Sv, [layout],
     LET(
@@ -1923,17 +1960,12 @@ mse_Kr = LAMBDA(z, phi, [rtype], [method],
         typ, IF(ISOMITTED(rtype), "strip", LOWER(rtype)),
         m, IF(ISOMITTED(method), "rankine", LOWER(method)),
         f, RADIANS(phi),
-        Ka, (1 - SIN(f))/(1 + SIN(f)),
+        Ka, Rankine_Ka(phi),
         Kzero, 1 - SIN(f),
         zz, IF(z < 6, z, 6),
         top, SWITCH(typ, "strip", 1.7, "grid", 2.5, 1),
         bot, IF(OR(typ = "strip", typ = "grid"), 1.2, 1),
-        IF(ISNA(XMATCH(typ, {"strip", "grid", "geosynthetic"})), "type must be strip, grid or geosynthetic",
-            SWITCH(m,
-                "rankine", Ka + 0*z,
-                "coherent", Kzero + (Ka - Kzero)*zz/6,
-                "simplified", Ka*(top + (bot - top)*zz/6),
-                "method must be rankine, simplified or coherent"))
+        IF(ISNA(XMATCH(typ, {"strip", "grid", "geosynthetic"})), "type must be strip, grid or geosynthetic", SWITCH(m, "rankine", Ka + 0*z, "coherent", Kzero + (Ka - Kzero)*zz/6, "simplified", Ka*(top + (bot - top)*zz/6), "method must be rankine, simplified or coherent"))
     ));
 
 /** Pullout resistance factor F* at depth z (z may be a column). Fstar > 0 gives a constant value. Otherwise AASHTO: strip min(2, 1.2 + log Cu) to tan φ at 6 m; grid 20·t/St to 10·t/St; geosynthetic 0.67·tan φ. */
@@ -2026,9 +2058,15 @@ mse_external_stability = LAMBDA(H, L, gam, q, gamb, phib, phif, cf, gamf, [Df], 
         qblk, IF(ISOMITTED(qblock), 0, qblock),
         o, IF(ISOMITTED(out), 0, out),
         ff, IF(ISOMITTED(factors), {1, 1, 1, 1, 1, 1, 1}, EXPAND(TOROW(factors), 1, 7, 1)),
-        gEVmax, INDEX(ff, 1), gEVmin, INDEX(ff, 2), gEH, INDEX(ff, 3), gqH, INDEX(ff, 4), gqV, INDEX(ff, 5), phS, INDEX(ff, 6), phB, INDEX(ff, 7),
+        gEVmax, INDEX(ff, 1),
+        gEVmin, INDEX(ff, 2),
+        gEH, INDEX(ff, 3),
+        gqH, INDEX(ff, 4),
+        gqV, INDEX(ff, 5),
+        phS, INDEX(ff, 6),
+        phB, INDEX(ff, 7),
         fb, RADIANS(phib),
-        Kab, (1 - SIN(fb))/(1 + SIN(fb)),
+        Kab, Rankine_Ka(phib),
         W, gam*H*L,
         Qb, q*L,
         Fa, 0.5*gamb*H^2*Kab,
@@ -2162,13 +2200,7 @@ buoyancy_grain_size = LAMBDA(elapsed_time,temperature,sphere_depth,specific_grav
 buoyancy_percent_finer = LAMBDA(mass_immersed,temperature,specific_gravity,concentration,mass_in_air,mass_in_water,mass_in_water_dispersing,LET(rho_w,water_density(temperature),Ma,mass_in_air,Mw,mass_in_water,Mr,mass_in_water_dispersing,P,rho_w*specific_gravity*(Mr-mass_immersed)/((Ma*(specific_gravity-1)-Mw*specific_gravity+Mr)*concentration),trim_rows(P,mass_immersed)));
 
 /** Pipette method: equivalent particle diameter (mm) from Stokes law, for a sample taken at a given depth (cm) after a given time (min). */
-pipette_grain_size = LAMBDA(Time, depth_sampling, temperature, Gs,
-    LET(
-        mu_w,  water_viscosity(temperature),
-        rho_w, water_density(temperature),
-        20*SQRT(4.5*mu_w*depth_sampling/((Gs-1)*rho_w*981*60*Time))
-    )
-);
+pipette_grain_size = LAMBDA(Time, depth_sampling, temperature, Gs, hydrometer_grainSize(temperature, depth_sampling, Gs, Time));
 
 /** Fraction finer by weight p (formatted as %) per pipette sample: masses of sample+dish and dish (g), dispersing agent+dish and dish (g), pipette volume (mL), concentration M0/Vt (g/mL); wet method: also Gs and temperature (deg C). */
 pipette_percent_finer = LAMBDA(mass_sample,mass_dish,mass_dispersing,mass_dispersing_dish,volume_pipette,concentration,[specific_gravity],[temperature],LET(Md,mass_dispersing-mass_dispersing_dish,V,IF(ISOMITTED(temperature),volume_pipette,volume_pipette-Md/(specific_gravity*water_density(temperature))),trim_rows((mass_sample-mass_dish-Md)/(concentration*V),mass_sample)));
@@ -2202,12 +2234,12 @@ chord_profile = LAMBDA(x,y,span,[n_pos],LET(n_g,IF(ISOMITTED(n_pos),200,n_pos),g
 combined_percent_finer = LAMBDA(method,percent_finer,mass_passing_200,mass_total,trim_rows(percent_finer*IF(UPPER(method)="SIEVE",1,mass_passing_200/mass_total),percent_finer));
 
 /** Compaction test: points of the fitted compaction curve for a chart (water content, dry unit weight), from compaction_fit. */
-compaction_curve = LAMBDA(water_content,dry_unit_weight,specific_gravity,[water_unit_weight],[points], LET( gw, IF(ISOMITTED(water_unit_weight), 9.81, water_unit_weight), np, IF(ISOMITTED(points), 60, points), fit, compaction_fit(water_content, dry_unit_weight, specific_gravity, gw), S, INDEX(fit, 3), wt, INDEX(fit, 5), A, specific_gravity*gw, b, specific_gravity/S, xs, FILTER(TOCOL(water_content), ISNUMBER(TOCOL(water_content))), wlo, MIN(xs), whi, MAX(xs), m, 0.15*(whi-wlo), lo, MAX(0, wlo-m), hi, MAX(whi, wt)+m, x, SORT(VSTACK(SEQUENCE(np-3, 1, lo, (hi-lo)/(np-4)), wlo, whi, wt)), d, x-wt, c_0, A/(1+b*wt), c_1, -A*b/(1+b*wt)^2, curve, IF(d<0, c_0+c_1*d+INDEX(fit, 6)*d^2+INDEX(fit, 7)*d^3, A/(1+b*x)), IF(ISTEXT(INDEX(fit, 1)), INDEX(fit, 1), VSTACK(HSTACK("w", "Fitted curve", "S = 100%", "S = "&TEXT(S, "0.000")), HSTACK(x, IF((x>=wlo)*(x<=whi), curve, NA()), saturation_line(x, specific_gravity, 1, gw), saturation_line(x, specific_gravity, S, gw)))) ) );
+compaction_curve = LAMBDA(water_content,dry_unit_weight,specific_gravity,[water_unit_weight],[points], LET( gw, IF(ISOMITTED(water_unit_weight), unit_weight_water(), water_unit_weight), np, IF(ISOMITTED(points), 60, points), fit, compaction_fit(water_content, dry_unit_weight, specific_gravity, gw), S, INDEX(fit, 3), wt, INDEX(fit, 5), A, specific_gravity*gw, b, specific_gravity/S, xs, FILTER(TOCOL(water_content), ISNUMBER(TOCOL(water_content))), wlo, MIN(xs), whi, MAX(xs), m, 0.15*(whi-wlo), lo, MAX(0, wlo-m), hi, MAX(whi, wt)+m, x, SORT(VSTACK(SEQUENCE(np-3, 1, lo, (hi-lo)/(np-4)), wlo, whi, wt)), d, x-wt, c_0, A/(1+b*wt), c_1, -A*b/(1+b*wt)^2, curve, IF(d<0, c_0+c_1*d+INDEX(fit, 6)*d^2+INDEX(fit, 7)*d^3, A/(1+b*x)), IF(ISTEXT(INDEX(fit, 1)), INDEX(fit, 1), VSTACK(HSTACK("w", "Fitted curve", "S = 100%", "S = "&TEXT(S, "0.000")), HSTACK(x, IF((x>=wlo)*(x<=whi), curve, NA()), saturation_line(x, specific_gravity, 1, gw), saturation_line(x, specific_gravity, S, gw)))) ) );
 
 /** Composite compaction curve: wet branch on the saturation line of the most saturated point, dry branch a cubic tangent to it. Returns {w_opt; gamma_d,max; S; S_opt; w_t; c2; c3}; w as decimals, gamma_d in kN/m3. Chapters 3-4, 3-5. */
 compaction_fit = LAMBDA(water_content, dry_unit_weight, specific_gravity, [water_unit_weight],
-      LET(
-        gw, IF(ISOMITTED(water_unit_weight), 9.81, water_unit_weight),
+    LET(
+        gw, IF(ISOMITTED(water_unit_weight), unit_weight_water(), water_unit_weight),
         ok, ISNUMBER(TOCOL(water_content))*ISNUMBER(TOCOL(dry_unit_weight)),
         x, FILTER(TOCOL(water_content), ok),
         y, FILTER(TOCOL(dry_unit_weight), ok),
@@ -2218,26 +2250,7 @@ compaction_fit = LAMBDA(water_content, dry_unit_weight, specific_gravity, [water
         b, specific_gravity/S,
         w_0, 0.25,
         wgt, w_0+(1-w_0)*(y-MIN(y))/(MAX(y)-MIN(y)),
-        tangent, LAMBDA(tw, mono, LET(
-          c_0, A/(1+b*tw),
-          c_1, -A*b/(1+b*tw)^2,
-          d, x-tw,
-          dry, (d<0)*wgt,
-          res, y-c_0-c_1*d,
-          s_4, SUM(dry*d^4), s_5, SUM(dry*d^5), s_6, SUM(dry*d^6),
-          t_2, SUM(dry*d^2*res), t_3, SUM(dry*d^3*res),
-          det, s_4*s_6-s_5^2,
-          c_2, IF(det>0, (t_2*s_6-t_3*s_5)/det, 0),
-          c_3, IF(det>0, (t_3*s_4-t_2*s_5)/det, 0),
-          disc, c_2^2-3*c_1*c_3,
-          den, IF(disc>=0, SQRT(MAX(disc, 0))-c_2, 0),
-          dopt, IF(den>0, c_1/den, 0),
-          fit, IF(d<0, c_0+c_1*d+c_2*d^2+c_3*d^3, A/(1+b*x)),
-          d_1, MIN(x)-tw,
-          rising, c_1+2*c_2*d_1+3*c_3*d_1^2>=0,
-          valid, AND(SUM(--(d<0))>=2, det>0, den>0, dopt<0, OR(rising, NOT(mono)),
-                     tw<=ws, tw+dopt>=MIN(x), tw+dopt<=MAX(x)),
-          HSTACK(IF(valid, SUM(wgt*(fit-y)^2), 1E+99), c_0, c_1, c_2, c_3, dopt))),
+        tangent, LAMBDA(tw, mono, LET( c_0, A/(1+b*tw), c_1, -A*b/(1+b*tw)^2, d, x-tw, dry, (d<0)*wgt, res, y-c_0-c_1*d, s_4, SUM(dry*d^4), s_5, SUM(dry*d^5), s_6, SUM(dry*d^6), t_2, SUM(dry*d^2*res), t_3, SUM(dry*d^3*res), det, s_4*s_6-s_5^2, c_2, IF(det>0, (t_2*s_6-t_3*s_5)/det, 0), c_3, IF(det>0, (t_3*s_4-t_2*s_5)/det, 0), disc, c_2^2-3*c_1*c_3, den, IF(disc>=0, SQRT(MAX(disc, 0))-c_2, 0), dopt, IF(den>0, c_1/den, 0), fit, IF(d<0, c_0+c_1*d+c_2*d^2+c_3*d^3, A/(1+b*x)), d_1, MIN(x)-tw, rising, c_1+2*c_2*d_1+3*c_3*d_1^2>=0, valid, AND(SUM(--(d<0))>=2, det>0, den>0, dopt<0, OR(rising, NOT(mono)), tw<=ws, tw+dopt>=MIN(x), tw+dopt<=MAX(x)), HSTACK(IF(valid, SUM(wgt*(fit-y)^2), 1E+99), c_0, c_1, c_2, c_3, dopt))),
         st, (ws-MIN(x))/200,
         gridA, SEQUENCE(201, 1, MIN(x), st),
         mono, MIN(MAP(gridA, LAMBDA(t, INDEX(tangent(t, TRUE), 1))))<1E+99,
@@ -2250,9 +2263,8 @@ compaction_fit = LAMBDA(water_content, dry_unit_weight, specific_gravity, [water
         d_opt, INDEX(best, 6),
         gmax, INDEX(best, 2)+INDEX(best, 3)*d_opt+INDEX(best, 4)*d_opt^2+INDEX(best, 5)*d_opt^3,
         wopt, wt+d_opt,
-        IFS(S>1, "Error: the most saturated point is above full saturation (S > 1); check Gs and the water contents",
-            MIN(errB)>=1E+99, "Error: no valid curve; at least two points are needed on the dry side of the most saturated point",
-            TRUE, VSTACK(wopt, gmax, S, specific_gravity*wopt/(A/gmax-1), wt, INDEX(best, 4), INDEX(best, 5)))));
+        IFS(S>1, "Error: the most saturated point is above full saturation (S > 1); check Gs and the water contents", MIN(errB)>=1E+99, "Error: no valid curve; at least two points are needed on the dry side of the most saturated point", TRUE, VSTACK(wopt, gmax, S, specific_gravity*wopt/(A/gmax-1), wt, INDEX(best, 4), INDEX(best, 5)))
+    ));
 
 /** Fall cone: penetration d (mm) = |final - initial| dial reading, one value per specimen. */
 cone_penetration = LAMBDA(dial_before,dial_after,trim_rows(ABS(dial_after-dial_before),dial_after));
@@ -2364,10 +2376,10 @@ sand_cone_volume = LAMBDA(jar_before,jar_after,cone_before,cone_after,gamma_sand
 sand_unit_weight = LAMBDA(mass_mold_sand,mass_mold,mold_diameter,mold_height,[gravity],LET(gr,IF(ISOMITTED(gravity),9.81,gravity),trim_rows(gr*(mass_mold_sand-mass_mold)/(PI()*mold_diameter^2*mold_height/4),mass_mold_sand)));
 
 /** Dry unit weight for the degree of saturation S at water content w: gamma_d = Gs gamma_w / (1 + w Gs / S). */
-saturation_line = LAMBDA(water_content,specific_gravity,saturation,[water_unit_weight], LET(gw, IF(ISOMITTED(water_unit_weight), 9.81, water_unit_weight), specific_gravity*gw/(1+specific_gravity*water_content/saturation)));
+saturation_line = LAMBDA(water_content,specific_gravity,saturation,[water_unit_weight], LET(gw, IF(ISOMITTED(water_unit_weight), unit_weight_water(), water_unit_weight), specific_gravity*gw/(1+specific_gravity*water_content/saturation)));
 
 /** Particle diameter D (mm) that has fallen the depth (cm) in the time (min) at the temperature (deg C), by Stokes law; one value per reading. */
-sedimentation_diameter = LAMBDA(elapsed_time,effective_depth,temperature,specific_gravity,LET(eta,water_viscosity(temperature),rho_w,water_density(temperature),D,SQRT(30*eta*effective_depth/(981*(specific_gravity-1)*rho_w*elapsed_time)),trim_rows(D,elapsed_time)));
+sedimentation_diameter = LAMBDA(elapsed_time,effective_depth,temperature,specific_gravity,trim_rows(hydrometer_grainSize(temperature,effective_depth,specific_gravity,elapsed_time),elapsed_time));
 
 /** Finite difference stencil of confined seepage for a node of kind 1 to 24 (Chapter 4-6, figure of the kinds of nodes): block is the 3x3 range centred on the node (heads of the node i,j and of its neighbours i,j-1, i-1,j, i,j+1, i+1,j; corners unused), kind */
 seepage_confined_block = LAMBDA(block,node_kinds,[relaxation],[permeability_1],[permeability_2],LET(w,IF(ISOMITTED(relaxation),1,relaxation),node,INDEX(block,2,2),IF(COUNTA(node_kinds)=0,"",IF(w<0,node,LET(k_1,IF(ISOMITTED(permeability_1),1,permeability_1),k_2,IF(ISOMITTED(permeability_2),1,permeability_2),arms,INDEX(block,{1,2,3,2},{2,1,2,3}),heads,IF(ISNUMBER(arms),arms,0),LET(lengths,seepage_face_weights(node_kinds,k_1,k_2),IF(w=0,0,node+w*(SUM(lengths*heads)/SUM(lengths)-node))))))));
@@ -2406,13 +2418,13 @@ series_direction = LAMBDA(values,LET(previous,VSTACK(INDEX(values,1),DROP(values
 shrinkage_limit = LAMBDA(mass_dish,mass_dish_wet_soil,mass_dish_dry_soil,dish_volume,mass_waxed_pat,buoyant_mass_waxed_pat,wax_density,LET(M0,mass_dish_dry_soil-mass_dish,w,(mass_dish_wet_soil-mass_dish_dry_soil)/M0,V0,mass_waxed_pat-buoyant_mass_waxed_pat-(mass_waxed_pat-M0)/wax_density,SL,w-(dish_volume-V0)/M0,SR,M0/V0,LS,1-(V0/dish_volume)^(1/3),VSTACK(V0,w,SL,SR,LS)));
 
 /** Returns {bulk unit weight; dry unit weight; void ratio; degree of saturation; saturated unit weight} (kN/m3). mass (g), volume (cm3), water_content (decimal, 0 if omitted), unit_weight_water (9.81 kN/m3 if omitted). */
-soil_weight_volume = LAMBDA(mass,volume,specific_gravity,[water_content],[unit_weight_water],LET(wc,IF(ISOMITTED(water_content),0,water_content),gw,IF(ISOMITTED(unit_weight_water),9.81,unit_weight_water),gamma,mass/volume*gw,gamma_d,gamma/(1+wc),e,specific_gravity*gw/gamma_d-1,S,specific_gravity*wc/e,gamma_sat,(specific_gravity+e)*gw/(1+e),VSTACK(gamma,gamma_d,e,S,gamma_sat)));
+soil_weight_volume = LAMBDA(mass,volume,specific_gravity,[water_content],[water_unit_weight],LET(wc,IF(ISOMITTED(water_content),0,water_content),gw,IF(ISOMITTED(water_unit_weight),unit_weight_water(),water_unit_weight),gamma,mass/volume*gw,gamma_d,gamma/(1+wc),e,specific_gravity*gw/gamma_d-1,S,specific_gravity*wc/e,gamma_sat,(specific_gravity+e)*gw/(1+e),VSTACK(gamma,gamma_d,e,S,gamma_sat)));
 
 /** Returns {height; volume; area} after isotropic consolidation. Lengths in cm; volume_change = decrease of volume (cm3). */
 triaxial_consolidation = LAMBDA(initial_height,initial_diameter,volume_change,LET(initial_volume,PI()*initial_diameter^2/4*initial_height,cons_volume,initial_volume-volume_change,cons_height,initial_height*(1-volume_change/initial_volume/3),VSTACK(cons_height,cons_volume,cons_volume/cons_height)));
 
 /** Columns {axial strain %; volumetric strain %; q kPa; t = q/2 kPa; s' kPa; t/s'}. Displacement and height in the same unit; force kN; volume change cm3 (negative = contraction). */
-triaxial_drained = LAMBDA(axial_displacement,axial_force,volume_change,height,volume,cell_pressure,[back_pressure],LET(sb,IF(ISOMITTED(back_pressure),0,back_pressure),strain_a,axial_displacement/height*100,strain_v,-volume_change/volume*100,area,volume/height*(1-strain_v/100)/(1-strain_a/100),q_dev,axial_force/area*10000,t_dev,q_dev/2,s_eff,cell_pressure-sb+t_dev,trim_rows(HSTACK(strain_a,strain_v,q_dev,t_dev,s_eff,t_dev/s_eff),axial_displacement)));
+triaxial_drained = LAMBDA(axial_displacement,axial_force,volume_change,height,volume,cell_pressure,[back_pressure],LET(sb,IF(ISOMITTED(back_pressure),0,back_pressure),strain_a,axial_displacement/height*100,strain_v,-volume_change/volume*100,area,volume/height*(1-strain_v/100)/(1-strain_a/100),q_dev,axial_force/area*10000,triaxial_table(strain_a,strain_v,q_dev,cell_pressure-sb,axial_displacement)));
 
 /** Stiffness of a compression curve, stress (kPa) against axial strain (%): {reset strain at the end of seating (%); initial modulus E_i (MPa); secant modulus E_50 (MPa); axial strain from the reset to half the peak (%)}. */
 compression_stiffness = LAMBDA(stress,strain,LET(pts,loading_branch(numeric_rows(HSTACK(strain,stress)),1),st,curve_stiffness(CHOOSECOLS(pts,2),CHOOSECOLS(pts,1)),VSTACK(INDEX(st,2),INDEX(st,1)/10,INDEX(st,3)/10,INDEX(st,4))));
@@ -2427,7 +2439,7 @@ triaxial_stiffness = LAMBDA(curves,compression_stiffness(CHOOSECOLS(curves,3),CH
 triaxial_strength = LAMBDA(curves,[reset_strain],[residual_fraction],LET(r_0,IF(ISOMITTED(reset_strain),0,reset_strain),fr,IF(ISOMITTED(residual_fraction),0.1,residual_fraction),pts,loading_branch(numeric_rows(curves),1),strain_a,CHOOSECOLS(pts,1),t_dev,CHOOSECOLS(pts,4),ratio,CHOOSECOLS(pts,6),VSTACK(compression_strength(t_dev,strain_a,r_0,fr),DEGREES(ASIN(INDEX(peak(ratio,strain_a),1))),DEGREES(ASIN(INDEX(residual(ratio,strain_a,fr),1))))));
 
 /** Columns {axial strain %; excess pore pressure kPa; q kPa; t = q/2 kPa; s' kPa; t/s'}. Displacement and height in the same unit; force kN; area cm2; pore_pressure may be 0 (UU test). */
-triaxial_undrained = LAMBDA(axial_displacement,axial_force,pore_pressure,height,area,cell_pressure,[back_pressure],LET(sb,IF(ISOMITTED(back_pressure),0,back_pressure),strain_a,axial_displacement/height*100,q_dev,axial_force*(1-strain_a/100)/area*10000,t_dev,q_dev/2,s_eff,cell_pressure-sb-pore_pressure+t_dev,trim_rows(HSTACK(strain_a,pore_pressure+0*strain_a,q_dev,t_dev,s_eff,t_dev/s_eff),axial_displacement)));
+triaxial_undrained = LAMBDA(axial_displacement,axial_force,pore_pressure,height,area,cell_pressure,[back_pressure],LET(sb,IF(ISOMITTED(back_pressure),0,back_pressure),strain_a,axial_displacement/height*100,q_dev,axial_force*(1-strain_a/100)/area*10000,triaxial_table(strain_a,pore_pressure+0*strain_a,q_dev,cell_pressure-sb-pore_pressure,axial_displacement)));
 
 /** Results that fit the data, for one sample per column: the columns of out up to the last filled cell of the input row ref. */
 trim_cols = LAMBDA(out,ref,TAKE(out,,XMATCH(TRUE,TOROW(ref)<>"",0,-1)));
@@ -2439,7 +2451,8 @@ trim_rows = LAMBDA(out,ref,TAKE(out,XMATCH(TRUE,TOCOL(ref)<>"",0,-1)));
 uncertainty_budget = LAMBDA(model,values,uncertainties,LET(n,ROWS(values),step,uncertainties/100+0.000000001,sens,MAP(SEQUENCE(n),LAMBDA(idx,LET(shift,step*(SEQUENCE(n)=idx),(model(values+shift)-model(values-shift))/(2*INDEX(step,idx))))),contrib,sens*uncertainties,combined,SQRT(SUMSQ(contrib)),VSTACK(HSTACK(sens,contrib,contrib^2/combined^2),HSTACK(model(values),combined,1))));
 
 /** Unit weight of a cohesive soil by weighing in water (wax coating). soil (W), waxed (Wp) and immersed waxed soil (WI) masses (g), gamma_p wax unit weight (kN/m3), wet and dry masses for the water content, optional tare and gamma_w (default 9.81 kN/m3). One */
-unit_weight_wax = LAMBDA(mass_specimen,mass_waxed,mass_waxed_in_water,wax_unit_weight,mass_container_wet_soil,mass_container_dry_soil,[mass_container],[water_unit_weight],LET(gw,IF(ISOMITTED(water_unit_weight),9.81,water_unit_weight),t,IF(ISOMITTED(mass_container),0,mass_container),g,gw*mass_specimen/(mass_waxed-mass_waxed_in_water-gw/wax_unit_weight*(mass_waxed-mass_specimen)),wc,water_content(t,mass_container_wet_soil,mass_container_dry_soil),gd,g/(1+wc),trim_cols(VSTACK(g,wc,gd),mass_specimen)));
+unit_weight_wax = LAMBDA(mass_specimen,mass_waxed,mass_waxed_in_water,wax_unit_weight,mass_container_wet_soil,mass_container_dry_soil,[mass_container],[water_unit_weight],LET(gw,IF(ISOMITTED(water_unit_weight),unit_weight_water(),water_unit_weight),t,IF(ISOMITTED(mass_container),0,mass_container),g,gw*mass_specimen/(mass_waxed-mass_waxed_in_water-gw/wax_unit_weight*(mass_waxed-mass_specimen)),wc,water_content(t,mass_container_wet_soil,mass_container_dry_soil),gd,g/(1+wc),trim_cols(VSTACK(g,wc,gd),mass_specimen)));
 
 /** Unit weight of wax (kN/m3) by weighing in water: gamma_w·W2/(W1 + W2 - W3). metal = W1 immersed metal block, wax = W2 wax piece, both = W3 immersed metal and wax (g); single values, columns or rows (one per test); the results stop at the last test. Option */
-wax_unit_weight = LAMBDA(mass_metal,mass_wax,mass_metal_wax_in_water,[water_unit_weight],LET(gw,IF(ISOMITTED(water_unit_weight),9.81,water_unit_weight),out,gw*mass_wax/(mass_metal+mass_wax-mass_metal_wax_in_water),IF(ROWS(mass_wax)=1,trim_cols(out,mass_wax),trim_rows(out,mass_wax))));
+wax_unit_weight = LAMBDA(mass_metal,mass_wax,mass_metal_wax_in_water,[water_unit_weight],LET(gw,IF(ISOMITTED(water_unit_weight),unit_weight_water(),water_unit_weight),out,gw*mass_wax/(mass_metal+mass_wax-mass_metal_wax_in_water),IF(ROWS(mass_wax)=1,trim_cols(out,mass_wax),trim_rows(out,mass_wax))));
+

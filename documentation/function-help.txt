@@ -319,13 +319,14 @@ beta: Backfill slope β (degrees)
 returns: Rankine active coefficient Ka.
 
 [Rankine_stress]
-phi: Friction angle φ (degrees)
-coh: Cohesion c (kPa)
-alpha: Wall angle α (degrees)
-beta: Backfill slope β (degrees)
-gz: Vertical stress γ·z (kPa)
+friction_angle: Friction angle phi (deg)
+cohesion: Cohesion c
+wall_orientation: Wall angle alpha (deg)
+slope_angle: Backfill slope beta (deg)
+unit_weight_times_depth: Vertical stress gamma z
 passive: Omit for active; any value for passive
-returns: 4 × 3 labelled table: coefficient and stress inclination, stresses on the slope, pole and wall.
+returns: 4 x 3 labelled table.
+notes: Argument names changed in 0.45 (same order).
 
 [sind]
 X: Angle (degrees)
@@ -370,32 +371,39 @@ returns: 3 × 3 table: force components, moment and point of application.
 notes: A zero mean normal stress makes the point of application undefined.
 
 [Stress_Mohr]
-normal_stress: Normal stress at the pole (kPa)
-shear_stress: Shear stress at the pole (kPa)
-plane_angle: Plane angle (degrees)
-circle_centre: Centre of the Mohr circle (kPa)
-returns: Row {σ, τ} on the plane.
+pole_normal_stress: Normal stress at the pole
+pole_shear_stress: Shear stress at the pole
+orientation: Orientation of the surface (deg)
+circle_center: Centre of the Mohr circle
+returns: Row {sigma, tau} on the surface.
+notes: Argument names changed in 0.45 (same order and same results).
 
 [stress_Mohr_failure]
-normal_stress: Known normal stress (kPa)
-shear_stress: Known shear stress (kPa)
-plane_angle: Angle of the plane carrying (sa, ta) (degrees)
-friction_angle: Friction angle φ (degrees)
-cohesion: Cohesion c (kPa)
+normal_stress_a: Known normal stress on surface a
+shear_stress_a: Known shear stress on surface a
+orientation_a: Orientation of surface a (deg)
+friction_angle: Friction angle phi (deg)
+cohesion: Cohesion c
 passive: Omit for active; any value for passive
-returns: 9 × 4 labelled table: centre, radius, pole, principal and failure-plane stresses.
+returns: 9 x 4 labelled table: centre, radius, pole, principal and failure stresses with surface orientations.
+notes: Orientations are wrapped to (-90, 90] in 0.45.
 
 [stress_Mohr_pole]
-normal_stress: Normal stress on plane A (kPa)
-shear_stress: Shear stress on plane A (kPa)
-plane_angle: Angle of plane A (degrees)
-normal_stress_perpendicular: Normal stress on the perpendicular plane (kPa)
-returns: 7 × 4 labelled table: centre, radius, pole and principal stresses.
+normal_stress_a: Normal stress on surface a
+shear_stress_a: Shear stress on surface a
+orientation_a: Orientation of surface a (deg)
+normal_stress_b: Normal stress on surface b
+orientation_b: Optional orientation of surface b (deg); default orientation_a + 90
+returns: 7 x 4 labelled table: centre, radius, stress b, pole and principal stresses with surface orientations.
+notes: 0.45 adds orientation_b; orientations are wrapped to (-90, 90].
 
 [stress_Mohrcircle]
-circle_centre: Centre of the circle (kPa)
-circle_radius: Radius of the circle (kPa)
-returns: 22 × 2 table: header + 21 points {σ, τ} for an XY scatter chart.
+circle_center: Centre of the circle
+circle_radius: Radius of the circle
+number_of_points: Optional number of intervals; default 20
+upper_half: Optional TRUE for the upper half only (tau >= 0)
+returns: Header {sig, tau} and number_of_points + 1 points for an XY scatter chart.
+notes: 0.45 adds number_of_points and upper_half; circle.Mohr of earlier workbooks is stress_Mohrcircle(s, t, 18, TRUE).
 
 [tand]
 X: Angle (degrees)
@@ -556,7 +564,8 @@ returns: Adhesion factor α.
 [pile_sidefriction_lambda]
 D_: Pile length (m, or ft if ft is supplied)
 ft: Optional: any value means D_ is in feet
-returns: λ coefficient (Vijayvergiya–Focht).
+returns: Lambda coefficient.
+notes: 0.45 replaces the earlier correlation with a power-law fit to 45 field points (Axial_Piles_2024, sheet lambda).
 
 [pile_tip_Meyerhof]
 pa: Atmospheric pressure (kPa)
@@ -782,6 +791,7 @@ p: Pile perimeter
 L: Pile length (m, or ft if ft is supplied)
 ft: Optional: any value means lengths are in feet
 returns: Labelled table: shaft capacity, λ, average Su and σ'v.
+notes: λ comes from pile_sidefriction_lambda (power-law fit, 0.45); earlier versions used 0.091 + 23.37 (L_ft + 27.05)^-1.227.
 
 [PMT_shaftFriction]
 pl: Limit pressure pl (MPa); accepts a column
@@ -1858,7 +1868,7 @@ mass: Mass of the specimen (g)
 volume: Volume of the specimen (cm³)
 specific_gravity: Specific gravity of solids
 water_content: Water content (fraction), optional
-unit_weight_water: Unit weight of water (kN/m³), default 9.81
+water_unit_weight: Unit weight of water (kN/m³), default 9.81
 returns: Column {γ; γd; e; Sr; γsat}.
 
 [triaxial_consolidation]
@@ -1963,3 +1973,349 @@ returns: 1 when more steps increase than decrease, -1 otherwise.
 table: Readings, one row per reading
 column: Column of the controlling variable (1 by default)
 returns: The rows on the loading branch (unloading and reloading removed).
+
+[stress_principal]
+stress_matrix: 2x2 symmetric stress matrix {sigma_x, tau_xy; tau_xy, sigma_y}
+returns: 3 x 4 labelled table: major and minor principal stress, orientation of their normal and of their surface (deg).
+
+[stress_normal_shear]
+stress_matrix: 2x2 Cauchy stress matrix
+surface_orientation: Orientation of the surface (deg, counterclockwise from x)
+returns: Row {normal stress, shear stress} on the surface, Mohr sign convention.
+
+[atan2d]
+y: y coordinate (first, unlike ATAN2)
+x: x coordinate
+returns: Angle in degrees, between -180 and 180.
+
+[soil_property]
+properties: Soil property table
+key: Property name
+depth: Column of depths
+returns: Column of the property at each depth.
+notes: At a repeated depth (a layer boundary listed twice) the first value comes from the layer above.
+
+[soil_layers]
+properties: Soil property table with keys (e.g. depth_top, bulk_unit_weight) in its first row or first column
+returns: One row per layer with the keys in the first row.
+
+[soil_column]
+properties: Soil property table (by rows or by columns)
+key: Property name, e.g. "depth_top"
+returns: Column of the property, one value per layer.
+
+[soil_vertical_stress_profile]
+depth: Column of depths
+properties: Soil property table with depth_top, bulk_unit_weight and optionally saturated_unit_weight
+water_table: Depth of the water table
+surcharge: Surcharge at the ground surface
+water_unit_weight: Unit weight of water
+ground_surface: Depth of the ground surface, or FALSE for the top of the first layer
+returns: Three columns {total vertical stress, pore pressure, effective vertical stress}.
+notes: Uses bulk_unit_weight below the water table when saturated_unit_weight is missing; #N/A where a unit weight is missing.
+
+[soil_stress_profile]
+depth: Column of depths
+properties: Soil property table (Ka, Kp, K0 and cohesion as needed)
+state: Optional "rest" (default), "active" or "passive"
+water_table: Optional depth of the water table; default below the profile
+surcharge: Optional surcharge; default 0
+water_unit_weight: Optional; default 9.81
+ground_surface: Optional depth of the ground surface
+returns: Labelled table {sigma_v total, u, sigma_v' effective, sigma_h' effective, sigma_h total}.
+
+[depth_doubled]
+depth: Column of depths
+returns: Sorted column with every interior depth repeated.
+
+[depth_from_elevation]
+elevation: Column of elevations
+reference_elevation: Optional reference elevation; default the first elevation
+returns: Column of depths below the reference.
+
+[total_stress_profile]
+depth: Column of depths, increasing (a depth may repeat)
+unit_weight: Column of unit weights, one per depth
+surcharge: Optional surcharge at the first depth; default 0
+returns: Column of total vertical stresses.
+
+[sheetpile_anchored_design]
+excavation_depth: Excavation depth H
+anchor_depth: Depth of the anchor
+unit_weight: Soil unit weight
+friction_angle: Friction angle (deg)
+cohesion: Cohesion
+passive_safety_factor: Factor FSp dividing the passive stresses
+embedment_safety_factor: Optional factor FSe on the toe depth; default 1
+returns: Column {toe depth; anchor force per unit length; design length}.
+notes: Newton iterations from a toe depth of 1.6 H.
+
+[sheetpile_anchored_pressure]
+excavation_depth: Excavation depth H
+unit_weight: Soil unit weight
+friction_angle: Friction angle (deg)
+cohesion: Cohesion
+passive_safety_factor: Factor FSp dividing the passive stresses
+toe_depth: Depth of the toe
+returns: Three rows {depth, net pressure}.
+
+[sheetpile_cantilever_design]
+excavation_depth: Excavation depth H
+unit_weight: Soil unit weight
+friction_angle: Friction angle (deg)
+cohesion: Cohesion
+passive_safety_factor: Factor FSp dividing the passive stresses
+embedment_safety_factor: Optional factor FSe on the toe depth; default 1
+returns: Column {rotation depth; toe depth; design length}, #N/A if no valid solution.
+
+[sheetpile_cantilever_pressure]
+excavation_depth: Excavation depth H
+unit_weight: Soil unit weight
+friction_angle: Friction angle (deg)
+cohesion: Cohesion
+passive_safety_factor: Factor FSp dividing the passive stresses
+rotation_depth: Depth of the rotation point
+toe_depth: Depth of the toe
+returns: Two columns {depth, net pressure}.
+
+[sheetpile_cantilever_profile_design]
+properties: Soil property table
+excavation_depth: Excavation depth H
+water_retained: Optional water table on the retained side
+water_excavated: Optional water table on the excavated side
+crack: Optional TRUE to allow tension cracks
+surcharge: Optional surcharge
+water_unit_weight: Optional; default 9.81
+passive_factor: Optional factor dividing the passive stresses; default 1
+embedment_factor: Optional factor FSe on the embedment; default 1
+returns: Column {rotation depth; toe depth; design length}, #N/A if no valid solution.
+
+[sheetpile_depth_profile]
+properties: Soil property table
+excavation_depth: Excavation depth H
+wall_depth: Depth of the wall toe
+rotation_depth: Optional depth of the rotation point
+water_retained: Optional water table on the retained side
+water_excavated: Optional water table on the excavated side
+returns: Column of depths with interior depths doubled.
+
+[sheetpile_lateral_stress_profile]
+depth: Column of depths
+properties: Soil property table
+excavation_depth: Excavation depth H
+rotation_depth: Optional depth of the rotation point
+passive_safety_factor: Optional; default 1
+water_retained: Optional water table on the retained side
+water_excavated: Optional water table on the excavated side
+surcharge: Optional surcharge
+returns: Labelled table of active and passive stresses on each side and the net pressure.
+
+[sheetpile_pressure_profile]
+properties: Soil property table (depth_top, unit weights, Ka, Kp, cohesion)
+excavation_depth: Excavation depth H
+wall_depth: Depth of the wall toe
+water_retained: Optional water table on the retained side
+water_excavated: Optional water table on the excavated side
+rotation_depth: Optional depth of the rotation point
+crack: Optional TRUE to allow tension cracks
+surcharge: Optional surcharge on the retained side
+water_unit_weight: Optional; default 9.81
+passive_factor: Optional factor dividing the passive stresses; default 1
+seepage: Optional TRUE for a linear pore pressure around the toe (Burland-Potts-Walsh)
+returns: Labelled table: depth, sigma_v', sigma_h' and u on each side, net pressure.
+
+[maximum_amplitude]
+values: Column of values (e.g. moments)
+depth: Column of depths, same size
+returns: Column {value of largest magnitude; its depth}.
+
+[block_weight]
+H_G: Permanent horizontal force
+H_Q: Variable horizontal force
+tan_delta: Characteristic friction coefficient tan delta
+gamma_G: Partial factor on permanent actions
+gamma_Q: Partial factor on variable actions
+gamma_M: Partial factor on tan delta
+gamma_R: Partial factor on the resistance
+returns: Required block weight.
+
+[block_weight_for_beta]
+beta_T: Target reliability index
+cov_x: Row of coefficients of variation {W, tan delta, H_G, H_Q}
+mean_tan: Mean of tan delta
+mean_HG: Mean permanent force
+mean_HQ: Mean variable force
+n_bisect: Number of bisection steps
+returns: Mean block weight.
+
+[block_form]
+mean_x: Row of means {W, tan delta, H_G, H_Q}
+cov_x: Row of coefficients of variation, same order
+n_iter: Number of HL-RF iterations
+returns: Row {beta, alpha (4), design point (4)}.
+
+[block_monte_carlo]
+weight: Mean block weight
+cov_W: COV of the weight
+mean_tan: Mean of tan delta
+cov_tan: COV of tan delta
+mean_HG: Mean permanent force
+cov_HG: COV of the permanent force
+mean_HQ: Mean variable force
+cov_HQ: COV of the variable force
+n_trials: Trials per batch
+n_batches: Number of batches
+returns: Row {failures, probability of failure, beta (or > bound if no failure), mean/st. dev. of ln FS}.
+notes: Uses RANDARRAY: results change at every recalculation.
+
+[hlrf_step]
+u_k: Row of the current point in standard normal space
+ln_mean: Row of the means of ln x
+zeta: Row of the standard deviations of ln x
+returns: Row of the next point.
+
+[lognormal_mean]
+x_p: Value at probability p (e.g. characteristic value)
+cov_x: Coefficient of variation
+p: Probability of the quantile
+returns: Mean.
+
+[lognormal_sample]
+mean_x: Mean
+cov_x: Coefficient of variation
+n_trials: Number of values
+returns: Column of n_trials random values.
+notes: Uses RANDARRAY: results change at every recalculation.
+
+[beta_lognormal]
+mean_R: Mean resistance
+cov_R: COV of the resistance
+mean_Q: Mean load
+cov_Q: COV of the load
+returns: Reliability index beta.
+
+[phi_fit]
+gamma_D: Dead load factor
+gamma_L: Live load factor
+ratio_DL: Dead-to-live load ratio
+FS_asd: ASD factor of safety
+returns: Resistance factor phi.
+
+[phi_calibration]
+bias_R: Resistance bias
+cov_R: COV of the resistance
+beta_T: Target reliability index
+ratio_DL: Dead-to-live load ratio
+gamma_D: Dead load factor
+gamma_L: Live load factor
+bias_D: Dead load bias
+cov_D: COV of the dead load
+bias_L: Live load bias
+cov_L: COV of the live load
+returns: Resistance factor phi.
+
+[strain_element]
+displacement_gradient: 2x2 displacement gradient
+orientation: Orientation of the face normal (deg)
+magnification: Scale factor applied to the displacements for the chart
+returns: Header, 5 corner points {x, y} of the deformed element, then normal strain, half shear strain and rotation.
+
+[strain_face_element]
+strain: 2x2 strain matrix
+orientation: Orientation of the face normal (deg)
+magnification: Scale factor for the chart
+stage: 0 undeformed, 1 normal strain only, 2 normal and shear strain
+returns: Header, 5 corner points {x, y}, then normal strain and half shear strain.
+
+[strain_vector_plot]
+strain: 2x2 strain matrix
+orientation: Orientation of the face normal (deg)
+magnification: Scale factor for the chart
+returns: Header and points {x, y} of the normal axis, the strain vector and its normal part.
+
+[stress_Mohr_Coulomb]
+s_t: Two columns: s' (centre) and t (radius) of the failure circles
+s_upper: Optional upper s' of each range, in a row or a column; the first range starts at 0. Default: one range up to the largest s'
+returns: 8 rows, one column per range plus the end vertex: phi (deg), c, slope m = sin phi and intercept a in the s-t plane, then the envelope vertices sigma, tau, s, t.
+notes: Each range is fitted on its own (least squares of t on s'); consecutive lines join where they cross, which need not be at the range limits.
+notes: A range with fewer than two points gives #DIV/0! in its own column only.
+
+[min_by_row]
+data: Table of values
+returns: Column of row minima.
+
+[max_by_row]
+data: Table of values
+returns: Column of row maxima.
+
+[average_between]
+depth: Column of depths
+values: Column of values, same size
+depth_top: Upper limit (excluded)
+depth_bottom: Lower limit (excluded)
+returns: Average, or #DIV/0! if no depth lies between the limits.
+
+[map_rows]
+list: Items (a column or a row)
+fn: LAMBDA of one argument, e.g. LAMBDA(p, bearing_factors(p, "Meyerhof"))
+returns: One row per item, each the result of fn laid out as a row.
+
+[rectangle_points]
+length: Length along x
+width: Width along y
+x0: Optional x of the first corner; default 0
+y0: Optional y of the first corner; default 0
+returns: Header {x, y} and 5 points.
+
+[wall_plot_data]
+dims: Column {B; H; tf; ttop; toe} (add the back angle for a gravity wall)
+qmax: Optional maximum base pressure
+qmin: Optional minimum base pressure
+e: Optional eccentricity of the resultant
+Rxy: Optional resultant {Rx, Ry}
+Pa: Optional active thrust {Px, Py}
+Pa_xy: Optional point of application {x, y} of the thrust
+wedge: Optional wedge data {W} or {.., length, W, Q}
+backslope: Optional backfill slope (deg)
+zlat: Optional column of depths of the lateral pressure
+plat: Optional column of lateral pressures
+uw: Optional column of water pressures
+out: Optional 1 wall only, 2 soil block only
+returns: Table {label, x, y}, one block per item, for an XY scatter chart.
+
+[unit_weight_water]
+returns: 9.81 (kN/m3), the default unit weight of water of every geoXL function.
+notes: Change it here to change the default everywhere; functions with a water_unit_weight argument still accept another value.
+
+[integrate_trapezoid]
+x: Column of abscissas, increasing (e.g. depths)
+y: Column of values at x, same size
+x_from: Optional: only intervals whose upper end is greater than x_from
+x_to: Optional: only intervals whose upper end is at most x_to
+returns: Sum of (y_i + y_i+1)/2 (x_i+1 - x_i) over the selected intervals.
+notes: Intervals are selected by their upper end, as in the pile shaft integrals; put the limits among the x values for an exact window.
+
+[Rankine_Ka]
+friction_angle: Friction angle phi (degrees)
+returns: Ka = (1 - sin phi)/(1 + sin phi).
+
+[PMT_bearing]
+z: Column of test depths (m)
+pl: Column of limit pressures pl
+B: Footing width (m)
+D: Footing depth (m)
+L: Footing length (m)
+soil: Menard category ("I", "II", "III", "IIIA") or Eurocode soil ("clay silt", "sand gravel", "chalk")
+g: Unit weight above footing level
+method: "menard" or "eurocode"
+returns: Labelled column {ultimate pressure; ple; k}.
+notes: PMT_bearing_Menard and PMT_bearing_Eurocode call this function.
+
+[triaxial_table]
+strain_a: Column of axial strains (%)
+second_column: Volumetric strain (%) for a drained test, pore pressure for an undrained test
+q_dev: Column of deviator stresses q
+s_minus_t: Column of s' - t (cell pressure minus back pressure, minus pore pressure if undrained)
+ref: Input column that sets the number of rows kept
+returns: Columns {axial strain; second column; q; t; s'; t/s'} trimmed to the data.
+notes: Shared by triaxial_drained and triaxial_undrained.

@@ -14,7 +14,7 @@ The textbook explains the teaching workbooks.
 
 The updater reads `docs/library/current.json` and verifies the version and
 SHA256 of its published library snapshot. It does not fetch the development
-Gist. Current published version: 0.44 (2026-11-23); earlier snapshots are kept under `docs/library/releases/`, and a frozen copy of each release page under `docs/releases/`. Native Excel
+Gist. Current published version: 0.45 (2026-11-28); earlier snapshots are kept under `docs/library/releases/`, and a frozen copy of each release page under `docs/releases/`. Native Excel
 numerical and iterative-tool release validation remains pending.
 
 Development tools, candidate testing and future release approval are maintained
@@ -36,6 +36,8 @@ Version 0.23 removes `bearing_inclinationFactors`; `bearing_capacity_inclined(..
 Version 0.24 adds nine mse_ functions for mechanically stabilized earth walls: earth pressure coefficient Kr (Rankine, AASHTO/FHWA simplified, coherent gravity), active zone (Rankine or bilinear), pullout factor F*, internal and external stability tables for ASD or LRFD, chart data, and a result reader. No existing function changed.
 
 Version 0.25 adds 13 soil-laboratory functions and the separate laboratory page geolabXL 0.1. No existing function changed.
+
+Version 0.45 adds 40 functions from the course workbooks: stress_principal, stress_normal_shear, atan2d; the geostatic soil_* family (soil_property, soil_layers, soil_column, soil_vertical_stress_profile, soil_stress_profile), total_stress_profile, depth_doubled, depth_from_elevation; eight sheetpile_* functions and maximum_amplitude; reliability functions (block_*, hlrf_step, lognormal_*, beta_lognormal, phi_fit, phi_calibration); strain_element, strain_face_element, strain_vector_plot; stress_Mohr_Coulomb; min_by_row, max_by_row, average_between, map_rows, rectangle_points, wall_plot_data. The Mohr functions take the Stress2024 versions (orientations in (-90°, 90°]); stress_Mohrcircle takes optional number_of_points and upper_half. pile_sidefriction_lambda and pile_shaft_lambda use the power-law fit λ = 0.5768 L^-0.4017 (L in m); shaft capacities by the λ method change. lateralpile_reaction no longer returns #N/A when the capacity depths are 1×1 arrays. Repeated code now calls shared functions (unit_weight_water, integrate_trapezoid, Rankine_Ka, PMT_bearing, triaxial_table) with unchanged results. The updater now writes STDEV.S, STDEV.P, VAR.S, VAR.P and RANK.EQ with the prefix Excel needs (they returned #NAME? before). Checked in Excel for Mac on the 33 course workbooks: identical results except the changes listed here, Monte Carlo noise, and old cached errors that now compute.
 
 Version 0.44 removes 21 functions that no course workbook calls and geolabXL does not use.
 
