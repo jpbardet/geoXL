@@ -1,4 +1,4 @@
-// GeoEXCEL version 0.48 — complete consolidated named-LAMBDA library (documented)
+// GeoEXCEL version 0.49 — complete consolidated named-LAMBDA library (documented)
 // Module name: GeoEXCEL
 // Paste this entire file into the GeoEXCEL module in Excel Labs.
 // Local names use underscores. Worksheet example: =GeoEXCEL.water_pressure(3, 2)
@@ -102,9 +102,9 @@
 //                    (cohesionless): _design, _short, _intermediate, _long, _Pult and _profile. Removed lateralpile_Broms_cohesive,
 //                    lateralpile_Broms_cohesionless and the two _reaction_shear_moment functions (now _design and _profile);
 //                    the sand design takes the load and returns the embedment (no Goal Seek). Added Rankine_Kp and min_by_row.
-// 0.43 (2026-11-23): Broms lateral piles in three functions for clay and sand: lateralpile_capacity (all mechanisms, Pult first;
-//                    a column of L for the Pult-L chart), lateralpile_reaction (pressure +pu/-pu, reversed below the rotation point)
-//                    and lateralpile_profile (integrates any pressure from the head); helper lateralpile_soil_resistance. Design
+// 0.43 (2026-11-23): Broms lateral piles in three functions for clay and sand: lateral_pile_capacity (all mechanisms, Pult first;
+//                    a column of L for the Pult-L chart), lateral_pile_reaction (pressure +pu/-pu, reversed below the rotation point)
+//                    and lateral_pile_profile (integrates any pressure from the head); helper lateral_pile_soil_resistance. Design
 //                    by Goal Seek on Pult. Shear and moment of any pressure with concentrated loads: shear_moment_profile
 //                    (with shear_moment_diagram and insert_node). Removed the twelve lateralpile_Broms_* functions,
 //                    lateralpile_integrate, pressure_shear_moment and pressure_shear_moment_anchor (use shear_moment_profile).
@@ -121,19 +121,19 @@
 //                    stress_Mohr, stress_Mohr_pole, stress_Mohr_failure, Rankine_stress take the Stress2024 versions
 //                    (descriptive argument names, same order; orientations wrapped to (-90, 90]; stress_Mohr_pole takes an
 //                    optional orientation_b). stress_Mohr_circle takes optional number_of_points and upper_half (replaces
-//                    circle.Mohr). pile_sidefriction_lambda uses the 45-point power-law fit of Axial_Piles_2024.
+//                    circle.Mohr). pile_shaft_lambda_factor uses the 45-point power-law fit of Axial_Piles_2024.
 //                    Shared code (same results, checked in tests/refactor045): new unit_weight_water (9.81 default in
 //                    11 functions), integrate_trapezoid (pile shaft and tip integrals, seepage_segstats), Rankine_Ka (with
 //                    Rankine_Kp in the bearing, pile tip, MSE, Coulomb and sheet-pile functions), PMT_bearing (Menard and
 //                    Eurocode), triaxial_table. pile_tip_Meyerhof/vesic call their factor functions; pile_shaft_alpha and
-//                    pile_capacity_alpha call pile_sidefriction_alpha; slope_friction_FS calls slope_friction_circle_fct;
+//                    pile_capacity_alpha call pile_shaft_alpha_factor; slope_friction_FS calls slope_friction_circle_fct;
 //                    pipette_grain_size and sedimentation_diameter call hydrometer_grainSize; stress_Mohr_failure and
 //                    stress_Mohr_pole find the pole with stress_Mohr; the seepage stencils relax with seepage_relax
 //                    (a negative w now keeps the node, as in seepage_relax). soil_weight_volume: argument unit_weight_water
 //                    renamed water_unit_weight (same position).
-//                    lateralpile_reaction: depth tests wrapped in AND() so the profile spills when the capacity
+//                    lateral_pile_reaction: depth tests wrapped in AND() so the profile spills when the capacity
 //                    depths come back as 1x1 arrays (fix from Lateral_piles.xlsx; 0.44 returned #N/A there).
-//                    pile_shaft_lambda calls pile_sidefriction_lambda (power-law fit) instead of the old correlation
+//                    pile_shaft_lambda calls pile_shaft_lambda_factor (power-law fit) instead of the old correlation
 //                    0.091 + 23.37 (L_ft + 27.05)^-1.227; shaft capacities change.
 // 0.46 (2026-11-28): Coulomb_forces calls Coulomb_cohesiveforces with zero cohesion (rows W, R, P, K);
 //                    same results. New newton_solve2 (two-equation Newton solver) shared by
@@ -156,9 +156,17 @@
 //                    rewrites workbook calls to the old names), Stress_Mohr -> stress_Mohr (case only).
 //                    stress_force_moment (point_a, point_b, stresses_a, stresses_b) and stress_Mohr_Coulomb
 //                    (failure_circles, [range_upper_limits]) take explicit argument names. Same results.
+// 0.49 (2026-11-28): Piles. Renamed (the updater rewrites workbook calls): PMT_shaftFriction -> pile_shaft_PMT,
+//                    lateralpile_capacity, _reaction, _profile, _soil_resistance -> lateral_pile_...,
+//                    pile_capacity_CPT_Schmertman -> pile_capacity_CPT_Schmertmann. Case only: pile_tip_Vesic,
+//                    pile_tip_Vesic_factor, pile_tip_Meyerhof_factor. The α and λ coefficients: pile_sidefriction_alpha,
+//                    pile_sidefriction_lambda -> pile_shaft_alpha_factor, pile_shaft_lambda_factor (pile_shaft_alpha and
+//                    pile_shaft_lambda remain the shaft capacities). Explicit argument names for the 14 axial pile
+//                    functions (perimeter, tip_area, pile_length, atmospheric_pressure, cohesion, friction_angle,
+//                    pile_type, cpt_table, ...). Same results.
 
 /** Library version and release date, as text. Use =GeoEXCEL.version() to check which version is installed. */
-version = LAMBDA("GeoEXCEL 0.48 (2026-11-28)");
+version = LAMBDA("GeoEXCEL 0.49 (2026-11-28)");
 
 /** Angle in degrees of the point (x, y), like ATAN2 but with y first. */
 atan2d = LAMBDA(y,x,DEGREES(ATAN2(x,y)));
@@ -1095,11 +1103,11 @@ intersection_segment_polyline = LAMBDA(row,
     ));
 
 /** Broms lateral pile: ultimate load and mechanism for an embedded length L (a column of L gives one row per L: Pult, short, intermediate, long). Soil pressure ±pu, reversed below the rotation point; clay: undrained_strength > 0; sand: friction_angle, unit_weight. One L: {Pult; short; intermediate; long; mechanism; head moment; rotation or hinge depth; Mmax; depth of Mmax}. */
-lateralpile_capacity = LAMBDA(embedded_length, load_height, diameter, [yield_moment], [head_condition], [undrained_strength], [friction_angle], [unit_weight],
+lateral_pile_capacity = LAMBDA(embedded_length, load_height, diameter, [yield_moment], [head_condition], [undrained_strength], [friction_angle], [unit_weight],
 LET(L, embedded_length, e, load_height, b, diameter,
  My, IF(ISOMITTED(yield_moment), 0, IF(ISNUMBER(yield_moment), yield_moment, 0)),
  fixed, IF(ISOMITTED(head_condition), FALSE, IF(ISTEXT(head_condition), LOWER(head_condition) = "fixed", FALSE)),
- resultant, LAMBDA(top, bottom, LET(soil, lateralpile_soil_resistance(top, bottom, b, undrained_strength, friction_angle, unit_weight),
+ resultant, LAMBDA(top, bottom, LET(soil, lateral_pile_soil_resistance(top, bottom, b, undrained_strength, friction_angle, unit_weight),
   pressure_forceMoment(INDEX(soil, , 1), INDEX(soil, , 2), -e))),
  force_on, LAMBDA(top, bottom, INDEX(resultant(top, bottom), 1)),
  moment_on, LAMBDA(top, bottom, INDEX(resultant(top, bottom), 2)),
@@ -1125,21 +1133,21 @@ LET(L, embedded_length, e, load_height, b, diameter,
    head, CHOOSE(kind, short_depth, int_depth, hinge), head + moment_on(0, zero_shear), zero_shear))),
  IF(ROWS(L) > 1, DROP(REDUCE(0, L, LAMBDA(acc, x, VSTACK(acc, TOROW(TAKE(one(x), 4))))), 1), one(L))));
 
-/** Broms soil pressure at failure {depth, pressure} for the governing mechanism of lateralpile_capacity (same arguments): +pu down to the rotation point, -pu below; ends at the hinge of a long pile. Starts at -load_height when the load is above the ground. */
-lateralpile_reaction = LAMBDA(embedded_length, load_height, diameter, [yield_moment], [head_condition], [undrained_strength], [friction_angle], [unit_weight],
+/** Broms soil pressure at failure {depth, pressure} for the governing mechanism of lateral_pile_capacity (same arguments): +pu down to the rotation point, -pu below; ends at the hinge of a long pile. Starts at -load_height when the load is above the ground. */
+lateral_pile_reaction = LAMBDA(embedded_length, load_height, diameter, [yield_moment], [head_condition], [undrained_strength], [friction_angle], [unit_weight],
 LET(L, embedded_length, e, load_height, b, diameter,
- capacity, lateralpile_capacity(L, e, b, yield_moment, head_condition, undrained_strength, friction_angle, unit_weight),
+ capacity, lateral_pile_capacity(L, e, b, yield_moment, head_condition, undrained_strength, friction_angle, unit_weight),
  kind, LEFT(INDEX(capacity, 5), 1), depth, INDEX(capacity, 7), zv, INDEX(capacity, 9),
  bottom, IF(kind = "l", depth, L),
  zr, IF(AND(kind <> "l", ISNUMBER(depth)), depth, bottom),
- soil, LAMBDA(top, low, lateralpile_soil_resistance(top, low, b, undrained_strength, friction_angle, unit_weight)),
+ soil, LAMBDA(top, low, lateral_pile_soil_resistance(top, low, b, undrained_strength, friction_angle, unit_weight)),
  down, soil(0, zv),
  to_rotation, IF(AND(zr > zv), VSTACK(down, DROP(soil(zv, zr), 1)), down),
  table, IF(AND(zr < bottom), VSTACK(to_rotation, soil(zr, bottom) * {1, -1}), to_rotation),
  IF(e = 0, table, VSTACK(HSTACK(-e, 0), table))));
 
 /** Integrates a pressure table from the head: shear V = lateral_load and moment = head_moment at the top; optional toe_force at the tip. Returns Depth, Pressure, Shear, Moment; the bottom row checks equilibrium. Uses shear_moment_profile. */
-lateralpile_profile = LAMBDA(reaction, lateral_load, [head_moment], [toe_force],
+lateral_pile_profile = LAMBDA(reaction, lateral_load, [head_moment], [toe_force],
 LET(z, INDEX(reaction, , 1), q, INDEX(reaction, , 2), P, lateral_load,
  Mh, IF(ISOMITTED(head_moment), 0, IF(ISNUMBER(head_moment), head_moment, 0)),
  toe, IF(ISOMITTED(toe_force), 0, IF(ISNUMBER(toe_force), toe_force, 0)),
@@ -1148,7 +1156,7 @@ LET(z, INDEX(reaction, , 1), q, INDEX(reaction, , 2), P, lateral_load,
  VSTACK({"Depth", "Pressure", "Shear", "Moment"}, HSTACK(INDEX(d, , 1), -INDEX(d, , 2), INDEX(d, , 3), INDEX(d, , 4)))));
 
 /** Broms ultimate soil resistance pu {depth, pu} between two depths (force per unit pile length). Clay (undrained_strength > 0): 0 down to 1.5 diameter, then 9 su diameter. Sand: 3 unit_weight diameter Kp z. */
-lateralpile_soil_resistance = LAMBDA(top_depth, bottom_depth, diameter, [undrained_strength], [friction_angle], [unit_weight],
+lateral_pile_soil_resistance = LAMBDA(top_depth, bottom_depth, diameter, [undrained_strength], [friction_angle], [unit_weight],
 LET(top, top_depth, bottom, bottom_depth, b, diameter,
  clay, IF(ISOMITTED(undrained_strength), FALSE, IF(ISNUMBER(undrained_strength), undrained_strength > 0, FALSE)),
  IF(clay,
@@ -1170,10 +1178,9 @@ logSpiral = LAMBDA(pt, rValue, phi, [ta_], [tb_], [n_],
         pt+rValue*EXP(-d*t)*HSTACK(COS(t), SIN(t))
     ));
 
-/** Schmertmann CPT pile capacity: ultimate, shaft, tip, average fs and qc. Inputs: table (z, qc, fs, optional soil), A tip area, p perimeter, L length, pile (steel, concrete, timber). */
-pile_capacity_CPT_Schmertman = LAMBDA(z_qc_fs_soil, A, p, L, pile,
-    LET(
-        z, CHOOSECOLS(z_qc_fs_soil, 1),
+/** Schmertmann CPT pile capacity: ultimate, shaft, tip, average fs and qc. Inputs: cpt_table (z, qc, fs, optional soil), tip_area A, perimeter p, pile_length L, pile_type (steel, concrete, timber). */
+pile_capacity_CPT_Schmertmann = LAMBDA(cpt_table, tip_area, perimeter, pile_length, pile_type,
+    LET(z_qc_fs_soil, cpt_table, A, tip_area, p, perimeter, L, pile_length, pile, pile_type, z, CHOOSECOLS(z_qc_fs_soil, 1),
         qc, CHOOSECOLS(z_qc_fs_soil, 2),
         fs, CHOOSECOLS(z_qc_fs_soil, 3),
         nz, COUNT(z),
@@ -1205,32 +1212,29 @@ pile_capacity_CPT_Schmertman = LAMBDA(z_qc_fs_soil, A, p, L, pile,
         HSTACK(label, VSTACK(Qt+Qs, Qs, Qt, Qs/L/p, Qt/A))
     ));
 
-/** Shaft resistance by the α method. Inputs: z, Su columns, pa atmospheric pressure, p perimeter, L length, author (terzaghi, reese). */
-pile_shaft_alpha = LAMBDA(z, Su, pa, p, L, author,
-    LET(
-        alpha, pile_sidefriction_alpha(Su/pa, author),
+/** Shaft resistance by the α method. Inputs: depths z, undrained_strengths Su (columns), atmospheric_pressure pa, perimeter p, pile_length L, author (terzaghi, reese). */
+pile_shaft_alpha = LAMBDA(depths, undrained_strengths, atmospheric_pressure, perimeter, pile_length, author,
+    LET(z, depths, Su, undrained_strengths, pa, atmospheric_pressure, p, perimeter, L, pile_length, alpha, pile_shaft_alpha_factor(Su/pa, author),
         qu, p*integrate_trapezoid(z, alpha*Su, , L),
         label, {"Ultimate shaft resistance ="},
         HSTACK(label, qu)
     ));
 
-/** Adhesion factor α. Inputs: Su = Su/pa (normalized), author (terzaghi, reese). */
-pile_sidefriction_alpha = LAMBDA(Su, author,
-    LET(
-        authors, {"terzaghi", "reese"},
+/** Adhesion factor α. Inputs: normalized_strength Su/pa, author (terzaghi, reese). */
+pile_shaft_alpha_factor = LAMBDA(normalized_strength, author,
+    LET(Su, normalized_strength, authors, {"terzaghi", "reese"},
         a, IFERROR(XMATCH(LOWER(author), authors, 1), 0),
         at, -0.0744*Su^3+0.477*Su^2-1.0243*Su+1.0924,
         IFS(a=1, IF(at<1, at, 1), a=2, IF(Su<=1.5, 0.55, IF(Su<2.5, 0.55-0.1*(Su-1.5), 0.45)), TRUE, 0)
     ));
 
-/** Lambda coefficient for pile shaft friction: power-law fit to 45 field points, lambda = 0.5768 L^-0.4017, L in m (R2 = 0.857, valid for L about 2.7-66 m). */
-pile_sidefriction_lambda = LAMBDA(D_,[ft],LET(L,IF(ISOMITTED(ft),1,0.3048)*D_,0.5768*L^(-0.4017)));
+/** Lambda coefficient for pile shaft friction: power-law fit to 45 field points, lambda = 0.5768 L^-0.4017, L in m (R2 = 0.857, valid for L about 2.7-66 m). Inputs: pile_length L, [in_feet]: any value means L is in feet. */
+pile_shaft_lambda_factor = LAMBDA(pile_length,[in_feet],LET(D_, pile_length, L,IF(ISOMITTED(in_feet),1,0.3048)*D_,0.5768*L^(-0.4017)));
 
-/** Meyerhof ultimate tip pressure. Inputs: pa atmospheric pressure, cValue cohesion, phi (deg). */
-pile_tip_Meyerhof = LAMBDA(pa, cValue, phi,
-    LET(
-        f, RADIANS(phi),
-        factors, pile_tip_meyerhof_factor(phi),
+/** Meyerhof ultimate tip pressure. Inputs: atmospheric_pressure pa, cohesion c, friction_angle φ (deg). */
+pile_tip_Meyerhof = LAMBDA(atmospheric_pressure, cohesion, friction_angle,
+    LET(pa, atmospheric_pressure, cValue, cohesion, phi, friction_angle, f, RADIANS(phi),
+        factors, pile_tip_Meyerhof_factor(phi),
         Nq, INDEX(factors, 1),
         Nc, INDEX(factors, 2),
         label, {"Ultimate tip pressure ="},
@@ -1238,21 +1242,19 @@ pile_tip_Meyerhof = LAMBDA(pa, cValue, phi,
         HSTACK(label, qu)
     ));
 
-/** Meyerhof pile tip factors {Nq; Nc} for phi (deg). */
-pile_tip_meyerhof_factor = LAMBDA(phi,
-    LET(
-        f, RADIANS(phi),
+/** Meyerhof pile tip factors {Nq; Nc} for friction_angle φ (deg). */
+pile_tip_Meyerhof_factor = LAMBDA(friction_angle,
+    LET(phi, friction_angle, f, RADIANS(phi),
         Nq, Rankine_Kp(phi)*EXP(5*PI()/3*TAN(f)),
         ft, IF(phi=0, 0.1, f),
         Nc, MAX(9, (Nq-1)/TAN(ft)),
         VSTACK(Nq, Nc)
     ));
 
-/** Vesic ultimate tip pressure with reduced rigidity index: {qu; Nq; Nc; Irr; σm}. Inputs: sv vertical stress, pa, cValue cohesion, optional phi_ (deg), Dr_ relative density. */
-pile_tip_vesic = LAMBDA(sv, pa, cValue, [phi_], [Dr_],
-    LET(
-        phi, IF(ISOMITTED(phi_), 0, phi_),
-        Dr, IF(ISOMITTED(Dr_), 0.1, Dr_),
+/** Vesic ultimate tip pressure with reduced rigidity index: {qu; Nq; Nc; Irr; σm}. Inputs: vertical_stress σv, atmospheric_pressure pa, cohesion c, optional friction_angle φ (deg), relative_density Dr. */
+pile_tip_Vesic = LAMBDA(vertical_stress, atmospheric_pressure, cohesion, [friction_angle], [relative_density],
+    LET(sv, vertical_stress, pa, atmospheric_pressure, cValue, cohesion, phi, IF(ISOMITTED(friction_angle), 0, friction_angle),
+        Dr, IF(ISOMITTED(relative_density), 0.1, relative_density),
         f, RADIANS(phi),
         K0, 1-SIN(f),
         sm, (1+2*K0)/3*sv,
@@ -1262,7 +1264,7 @@ pile_tip_vesic = LAMBDA(sv, pa, cValue, [phi_], [Dr_],
         Ir, Gs/(cValue+sm*TAN(f)),
         ev, IF(phi=0, 0, 0.005*(1-(phi-25)/20)*sv/pa),
         Irr, IF(phi=0, 305.06*cValue/pa-12.5, Ir/(1+ev*Ir)),
-        factors, pile_tip_vesic_factor(phi, Irr),
+        factors, pile_tip_Vesic_factor(phi, Irr),
         Nq, INDEX(factors, 1),
         Nc, INDEX(factors, 2),
         qu, cValue*Nc+sm*Nq,
@@ -1270,10 +1272,9 @@ pile_tip_vesic = LAMBDA(sv, pa, cValue, [phi_], [Dr_],
         HSTACK(label, VSTACK(qu, Nq, Nc, Irr, sm))
     ));
 
-/** Vesic pile tip factors {Nq; Nc}. Inputs: phi (deg), Ir rigidity index. */
-pile_tip_vesic_factor = LAMBDA(phi, Ir,
-    LET(
-        f, RADIANS(phi),
+/** Vesic pile tip factors {Nq; Nc}. Inputs: friction_angle φ (deg), rigidity_index Ir. */
+pile_tip_Vesic_factor = LAMBDA(friction_angle, rigidity_index,
+    LET(phi, friction_angle, Ir, rigidity_index, f, RADIANS(phi),
         Nq, 3/(3-SIN(f))*EXP((PI()/2-f)*TAN(f))*Rankine_Kp(phi)*Ir^(4/3*SIN(f)/(1+SIN(f))),
         Nc, IF(phi=0, 4/3*(LN(Ir)+1)+PI()/2+1, (Nq-1)/TAN(f)),
         VSTACK(Nq, Nc)
@@ -1566,16 +1567,15 @@ grain_size_analysis = LAMBDA(grain_sizes,percent_finer,[fraction_limits],[out_of
 
 // Sources: Axial_Piles_2024.xlsx
 
-/** Pile capacity in clay by the α method with tip 9·Su·A: {ultimate; shaft; tip}. Inputs: zSu (depth, Su), pa, a tip area, p perimeter, L, author (terzaghi, reese), optional D_ top depth. */
-pile_capacity_alpha = LAMBDA(zSu, pa, a, p, L, author, [D_],
-    LET(
-        z_, CHOOSECOLS(zSu, 1),
+/** Pile capacity in clay by the α method with tip 9·Su·A: {ultimate; shaft; tip}. Inputs: strength_table (depth, Su), atmospheric_pressure pa, tip_area A, perimeter p, pile_length L, author (terzaghi, reese), optional top_depth. */
+pile_capacity_alpha = LAMBDA(strength_table, atmospheric_pressure, tip_area, perimeter, pile_length, author, [top_depth],
+    LET(zSu, strength_table, pa, atmospheric_pressure, a, tip_area, p, perimeter, L, pile_length, z_, CHOOSECOLS(zSu, 1),
         Su_, CHOOSECOLS(zSu, 2),
-        d, IF(ISOMITTED(D_), 0, D_),
+        d, IF(ISOMITTED(top_depth), 0, top_depth),
         Dt, d+L,
         z, SORT(UNIQUE(VSTACK(z_, d, Dt))),
         Su, Interpolate(z, z_, Su_),
-        alpha, pile_sidefriction_alpha(Su/pa, author),
+        alpha, pile_shaft_alpha_factor(Su/pa, author),
         Qs, p*integrate_trapezoid(z, alpha*Su, d, Dt),
         Sut, Interpolate(Dt, z, Su),
         Qt, 9*Sut*a,
@@ -1585,10 +1585,9 @@ pile_capacity_alpha = LAMBDA(zSu, pa, a, p, L, author, [D_],
 
 // Sources: Axial_Piles_2024.xlsx
 
-/** LCPC (Bustamante–Gianeselli) CPT pile capacity: ultimate, shaft, tip, average qc at tip, average qs, kc. Inputs: table (z, qc, soil), a tip area, p perimeter, L, pile type. */
-pile_capacity_CPT_LCPC = LAMBDA(z_qc_soil, a, p, L, pile,
-    LET(
-        z_, CHOOSECOLS(z_qc_soil, 1),
+/** LCPC (Bustamante–Gianeselli) CPT pile capacity: ultimate, shaft, tip, average qc at tip, average qs, kc. Inputs: cpt_table (z, qc, soil), tip_area A, perimeter p, pile_length L, pile_type. */
+pile_capacity_CPT_LCPC = LAMBDA(cpt_table, tip_area, perimeter, pile_length, pile_type,
+    LET(z_qc_soil, cpt_table, a, tip_area, p, perimeter, L, pile_length, pile, pile_type, z_, CHOOSECOLS(z_qc_soil, 1),
         qc_, CHOOSECOLS(z_qc_soil, 2),
         soil_, CHOOSECOLS(z_qc_soil, 3),
         B, 4*a/p,
@@ -1616,14 +1615,13 @@ pile_capacity_CPT_LCPC = LAMBDA(z_qc_soil, a, p, L, pile,
 
 // Sources: Axial_Piles_2024.xlsx
 
-/** Fellenius β-method pile capacity: {ultimate; shaft; tip}. Inputs: table (z, phi, σ'v, soil), a tip area, p perimeter, L, optional D_ top depth. */
-pile_capacity_Fellenius = LAMBDA(z_phi_sv_soil, a, p, L, [D_],
-    LET(
-        z_, CHOOSECOLS(z_phi_sv_soil, 1),
+/** Fellenius β-method pile capacity: {ultimate; shaft; tip}. Inputs: soil_table (z, φ, σ'v, soil), tip_area A, perimeter p, pile_length L, optional top_depth. */
+pile_capacity_Fellenius = LAMBDA(soil_table, tip_area, perimeter, pile_length, [top_depth],
+    LET(z_phi_sv_soil, soil_table, a, tip_area, p, perimeter, L, pile_length, z_, CHOOSECOLS(z_phi_sv_soil, 1),
         phi_, CHOOSECOLS(z_phi_sv_soil, 2),
         sv_, CHOOSECOLS(z_phi_sv_soil, 3),
         soil_, CHOOSECOLS(z_phi_sv_soil, 4),
-        d, IF(ISOMITTED(D_), 0, D_),
+        d, IF(ISOMITTED(top_depth), 0, top_depth),
         Dt, d+L,
         z, SORT(UNIQUE(VSTACK(z_, d, Dt))),
         soil, XLOOKUP(z, z_, soil_, "", -1),
@@ -1643,10 +1641,9 @@ pile_capacity_Fellenius = LAMBDA(z_phi_sv_soil, a, p, L, [D_],
 
 // Sources: Axial_Piles_2024.xlsx
 
-/** LCPC pressuremeter pile capacity: {ultimate; shaft; tip}. Inputs: table (z, pl, σv, soil), a tip area, p perimeter, L, pile type. */
-pile_capacity_PMT_LCPC = LAMBDA(z_pl_sv_soil, a, p, L, pile,
-    LET(
-        z_, CHOOSECOLS(z_pl_sv_soil, 1),
+/** LCPC pressuremeter pile capacity: {ultimate; shaft; tip}. Inputs: pmt_table (z, pl, σv, soil), tip_area A, perimeter p, pile_length L, pile_type. */
+pile_capacity_PMT_LCPC = LAMBDA(pmt_table, tip_area, perimeter, pile_length, pile_type,
+    LET(z_pl_sv_soil, pmt_table, a, tip_area, p, perimeter, L, pile_length, pile, pile_type, z_, CHOOSECOLS(z_pl_sv_soil, 1),
         pl_, CHOOSECOLS(z_pl_sv_soil, 2),
         sv_, CHOOSECOLS(z_pl_sv_soil, 3),
         soil_, CHOOSECOLS(z_pl_sv_soil, 4),
@@ -1661,7 +1658,7 @@ pile_capacity_PMT_LCPC = LAMBDA(z_pl_sv_soil, a, p, L, pile,
         qu, kple+p0,
         Qt, qu*a,
         ic, CHOOSECOLS(cls, 2),
-        fs, PMT_shaftFriction(pl, ic),
+        fs, pile_shaft_PMT(pl, ic),
         Qs, p*integrate_trapezoid(z, fs, , L),
         label, {"Ultimate capacity =";"Shaft capacity =";"Tip capacity ="},
         HSTACK(label, VSTACK(Qt+Qs, Qs, Qt))
@@ -1670,16 +1667,15 @@ pile_capacity_PMT_LCPC = LAMBDA(z_pl_sv_soil, a, p, L, pile,
 // Sources: Axial_Piles_2024.xlsx
 // Sources: Axial_Piles_2024.xlsx
 
-/** Shaft capacity by the λ method: capacity, λ, average Su and σ'v. Inputs: table (z, Su, σ'v), p perimeter, L (m, or ft if ft is supplied). */
-pile_shaft_lambda = LAMBDA(z_Su_sv, p, L, [ft],
-    LET(
-        z_, CHOOSECOLS(z_Su_sv, 1),
+/** Shaft capacity by the λ method: capacity, λ, average Su and σ'v. Inputs: soil_table (z, Su, σ'v), perimeter p, pile_length L, [in_feet]: any value means lengths are in feet. */
+pile_shaft_lambda = LAMBDA(soil_table, perimeter, pile_length, [in_feet],
+    LET(z_Su_sv, soil_table, p, perimeter, L, pile_length, z_, CHOOSECOLS(z_Su_sv, 1),
         Su_, CHOOSECOLS(z_Su_sv, 2),
         sv_, CHOOSECOLS(z_Su_sv, 3),
         z, SORT(UNIQUE(VSTACK(z_, L))),
         Su, Interpolate(z, z_, Su_),
         sv, Interpolate(z, z_, sv_),
-        lmbda, IF(ISOMITTED(ft), pile_sidefriction_lambda(L), pile_sidefriction_lambda(L, ft)),
+        lmbda, IF(ISOMITTED(in_feet), pile_shaft_lambda_factor(L), pile_shaft_lambda_factor(L, in_feet)),
         Sav, integrate_trapezoid(z, Su, , L),
         svav, integrate_trapezoid(z, sv, , L),
         qu, lmbda*(2*Sav+svav)*p,
@@ -1689,8 +1685,8 @@ pile_shaft_lambda = LAMBDA(z_Su_sv, p, L, [ft],
 
 // Sources: Axial_Piles_2024.xlsx
 
-/** LCPC unit shaft friction (MPa) from limit pressure pl (MPa) on curve i (1–7). Accepts columns. */
-PMT_shaftFriction = LAMBDA(pl, i, IFS(i=1, Interpolate(pl, {0.2, 0.4, 1, 1.4, 5}, {0, 0.018, 0.035, 0.037, 0.04}), i=2, Interpolate(pl, {0.2, 0.6, 1, 1.4, 1.7, 5}, {0, 0.04, 0.06, 0.07, 0.08, 0.08}), i=3, Interpolate(pl, {0.2, 0.8, 1.7, 2, 2.4, 5}, {0, 0.07, 0.11, 0.118, 0.12, 0.12}), i=4, Interpolate(pl, {0.2, 1, 1.4, 1.8, 2.2, 2.6, 3, 5}, {0, 0.09, 0.117, 0.135, 0.15, 0.158, 0.16, 0.16}), i=5, Interpolate(pl, {0.2, 1.6, 5}, {0, 0.16, 0.26}), i=6, Interpolate(pl, {0, 1.4, 5}, {0.04, 0.18, 0.3}), i=7, Interpolate(pl, {0, 2.6}, {0.04, 0.3}), TRUE, 0));
+/** LCPC unit shaft friction qs (MPa) from limit_pressure pl (MPa) on curve_number 1–7. Accepts columns. */
+pile_shaft_PMT = LAMBDA(limit_pressure, curve_number, LET(pl, limit_pressure, i, curve_number, IFS(i=1, Interpolate(pl, {0.2, 0.4, 1, 1.4, 5}, {0, 0.018, 0.035, 0.037, 0.04}), i=2, Interpolate(pl, {0.2, 0.6, 1, 1.4, 1.7, 5}, {0, 0.04, 0.06, 0.07, 0.08, 0.08}), i=3, Interpolate(pl, {0.2, 0.8, 1.7, 2, 2.4, 5}, {0, 0.07, 0.11, 0.118, 0.12, 0.12}), i=4, Interpolate(pl, {0.2, 1, 1.4, 1.8, 2.2, 2.6, 3, 5}, {0, 0.09, 0.117, 0.135, 0.15, 0.158, 0.16, 0.16}), i=5, Interpolate(pl, {0.2, 1.6, 5}, {0, 0.16, 0.26}), i=6, Interpolate(pl, {0, 1.4, 5}, {0.04, 0.18, 0.3}), i=7, Interpolate(pl, {0, 2.6}, {0.04, 0.3}), TRUE, 0)));
 
 // Sources: Bearing_CPT_2024.xlsx, Bearing_PMT_2024.xlsx, Bearing_SPT_2024.xlsx, CPT_settlement_2024.xlsx, PMT_settlement_2025.xlsx
 // Sources: Bearing_CPT_2024.xlsx, Bearing_PMT_2024.xlsx, Bearing_SPT_2024.xlsx, CPT_settlement_2024.xlsx, PMT_settlement_2025.xlsx

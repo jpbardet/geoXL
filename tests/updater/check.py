@@ -145,7 +145,7 @@ def apply_arg_rules(toks):
     return toks
 
 # Functions renamed in a later release, read from the updater itself so the two stay in step.
-_m = re.search(r"const RENAMED_FUNCTIONS=\{(.*?)\};", (ROOT / "tools/updater-core.js").read_text())
+_m = re.search(r"const RENAMED_FUNCTIONS=\{(.*?)\};", (ROOT / "tools/updater-core.js").read_text(), re.S)
 RENAMED_FUNCTIONS = dict(re.findall(r"(\w+):'(\w+)'", _m.group(1))) if _m else {}
 
 PREFIX = re.compile(r"^(?:_xldudf_(?:geoxl|geoexcel)_|(?:geoxl|geoexcel)\.)(.+)$", re.I)

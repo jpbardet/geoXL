@@ -248,7 +248,11 @@ const RENAMED={'spt.bearing':'SPT_bearing_direct','pmt.settlement':'PMT_settleme
 // Calls already renamed by an earlier update but still written with the old arguments:
 // name -> {argument count: current function with those arguments}.
 // Old name (lowercase) -> current name.
-const RENAMED_FUNCTIONS={stress_forcemoment:'stress_force_moment',stress_mohrcircle:'stress_Mohr_circle'};
+const RENAMED_FUNCTIONS={stress_forcemoment:'stress_force_moment',stress_mohrcircle:'stress_Mohr_circle',
+  pmt_shaftfriction:'pile_shaft_PMT',pile_capacity_cpt_schmertman:'pile_capacity_CPT_Schmertmann',
+  lateralpile_capacity:'lateral_pile_capacity',lateralpile_reaction:'lateral_pile_reaction',
+  lateralpile_profile:'lateral_pile_profile',lateralpile_soil_resistance:'lateral_pile_soil_resistance',
+  pile_sidefriction_alpha:'pile_shaft_alpha_factor',pile_sidefriction_lambda:'pile_shaft_lambda_factor'};
 const BY_ARGUMENTS={'spt_bearing':{4:'SPT_bearing_direct'},'pmt_settlement':{8:'PMT_settlement_basic'}};
 // Rename only aliases that map unambiguously to a name in the selected library.
 function dottedAliases(lib,existing=[]) {

@@ -538,55 +538,55 @@ tb_: End angle (degrees), optional, default −180
 n_: Number of segments, optional, default 100
 returns: n+1 points {x, y} of r = r0·exp(−θ·tanφ) for a scatter chart.
 
-[pile_capacity_CPT_Schmertman]
-z_qc_fs_soil: Table {depth (m), qc, fs, optional soil ("clay", "silt", "sand", "gravel"; default sand)}
-A: Pile tip area (m²)
-p: Pile perimeter (m)
-L: Pile length (m)
-pile: "steel", "concrete" or "timber"
+[pile_capacity_CPT_Schmertmann]
+cpt_table: Table {depth (m), qc, fs, optional soil ("clay", "silt", "sand", "gravel"; default sand)}
+tip_area: Pile tip area (m²)
+perimeter: Pile perimeter (m)
+pile_length: Pile length (m)
+pile_type: "steel", "concrete" or "timber"
 returns: Labelled table: ultimate, shaft and tip capacity, average fs and qc.
 
 [pile_shaft_alpha]
-z: Column of depths (m)
-Su: Column of undrained shear strengths (kPa)
-pa: Atmospheric pressure (kPa, about 101)
-p: Pile perimeter (m)
-L: Pile length (m)
+depths: Column of depths (m)
+undrained_strengths: Column of undrained shear strengths (kPa)
+atmospheric_pressure: Atmospheric pressure (kPa, about 101)
+perimeter: Pile perimeter (m)
+pile_length: Pile length (m)
 author: "terzaghi" or "reese"
 returns: Ultimate shaft resistance (kN).
 
-[pile_sidefriction_alpha]
-Su: Normalized strength Su/pa
+[pile_shaft_alpha_factor]
+normalized_strength: Normalized strength Su/pa
 author: "terzaghi" or "reese"
 returns: Adhesion factor α.
 
-[pile_sidefriction_lambda]
-D_: Pile length (m, or ft if ft is supplied)
-ft: Optional: any value means D_ is in feet
+[pile_shaft_lambda_factor]
+pile_length: Pile length (m, or ft if in_feet is supplied)
+in_feet: Optional: any value means pile_length is in feet
 returns: Lambda coefficient.
 notes: 0.45 replaces the earlier correlation with a power-law fit to 45 field points (Axial_Piles_2024, sheet lambda).
 
 [pile_tip_Meyerhof]
-pa: Atmospheric pressure (kPa)
-cValue: Cohesion c (kPa)
-phi: Friction angle φ (degrees)
+atmospheric_pressure: Atmospheric pressure (kPa)
+cohesion: Cohesion c (kPa)
+friction_angle: Friction angle φ (degrees)
 returns: Labelled ultimate tip pressure c·Nc + pa·Nq·tanφ/2.
 
-[pile_tip_meyerhof_factor]
-phi: Friction angle φ (degrees)
+[pile_tip_Meyerhof_factor]
+friction_angle: Friction angle φ (degrees)
 returns: Column {Nq; Nc}.
 
-[pile_tip_vesic]
-sv: Vertical effective stress at the tip (kPa)
-pa: Atmospheric pressure (kPa)
-cValue: Cohesion c (kPa)
-phi_: Friction angle φ (degrees), optional, default 0
-Dr_: Relative density (fraction), optional, default 0.1
+[pile_tip_Vesic]
+vertical_stress: Vertical effective stress at the tip (kPa)
+atmospheric_pressure: Atmospheric pressure (kPa)
+cohesion: Cohesion c (kPa)
+friction_angle: Friction angle φ (degrees), optional, default 0
+relative_density: Relative density (fraction), optional, default 0.1
 returns: Labelled column {qu; Nq; Nc; reduced rigidity index Irr; mean stress σm}.
 
-[pile_tip_vesic_factor]
-phi: Friction angle φ (degrees)
-Ir: Rigidity index Ir
+[pile_tip_Vesic_factor]
+friction_angle: Friction angle φ (degrees)
+rigidity_index: Rigidity index Ir
 returns: Column {Nq; Nc}.
 
 [PMT_alpha]
@@ -750,51 +750,51 @@ returns: Staircase table for a step plot.
 notes: The first row uses the first y value (the LAMBDA uses INDEX(y, 0)).
 
 [pile_capacity_alpha]
-zSu: Two-column table {depth (m), Su (kPa)}
-pa: Atmospheric pressure (kPa)
-a: Pile tip area (m²)
-p: Pile perimeter (m)
-L: Pile length (m)
+strength_table: Two-column table {depth (m), Su (kPa)}
+atmospheric_pressure: Atmospheric pressure (kPa)
+tip_area: Pile tip area (m²)
+perimeter: Pile perimeter (m)
+pile_length: Pile length (m)
 author: "terzaghi" or "reese"
-D_: Depth of the pile top (m), optional, default 0
+top_depth: Depth of the pile top (m), optional, default 0
 returns: Labelled column {ultimate; shaft; tip} (kN), tip = 9·Su·A.
 
 [pile_capacity_CPT_LCPC]
-z_qc_soil: Table {depth (m), qc (MPa), soil}
-a: Pile tip area (m²)
-p: Pile perimeter (m)
-L: Pile length (m)
-pile: Pile type ("drilled", "cast", "steel", "concrete")
+cpt_table: Table {depth (m), qc (MPa), soil}
+tip_area: Pile tip area (m²)
+perimeter: Pile perimeter (m)
+pile_length: Pile length (m)
+pile_type: Pile type ("drilled", "cast", "steel", "concrete")
 returns: Labelled table: ultimate, shaft, tip, average qc at the tip, average qs, kc.
 
 [pile_capacity_Fellenius]
-z_phi_sv_soil: Table {depth (m), φ (degrees), σ'v (kPa), soil ("clay", "silt", "sand", "gravel")}
-a: Pile tip area (m²)
-p: Pile perimeter (m)
-L: Pile length (m)
-D_: Depth of the pile top (m), optional, default 0
+soil_table: Table {depth (m), φ (degrees), σ'v (kPa), soil ("clay", "silt", "sand", "gravel")}
+tip_area: Pile tip area (m²)
+perimeter: Pile perimeter (m)
+pile_length: Pile length (m)
+top_depth: Depth of the pile top (m), optional, default 0
 returns: Labelled column {ultimate; shaft; tip} (kN).
 notes: Depths outside the table give #N/A.
 
 [pile_capacity_PMT_LCPC]
-z_pl_sv_soil: Table {depth (m), pl (MPa), σv, soil}
-a: Pile tip area (m²)
-p: Pile perimeter (m)
-L: Pile length (m)
-pile: Pile installation type
+pmt_table: Table {depth (m), pl (MPa), σv, soil}
+tip_area: Pile tip area (m²)
+perimeter: Pile perimeter (m)
+pile_length: Pile length (m)
+pile_type: Pile installation type
 returns: Labelled column {ultimate; shaft; tip}.
 
 [pile_shaft_lambda]
-z_Su_sv: Table {depth, Su, σ'v}
-p: Pile perimeter
-L: Pile length (m, or ft if ft is supplied)
-ft: Optional: any value means lengths are in feet
+soil_table: Table {depth, Su, σ'v}
+perimeter: Pile perimeter
+pile_length: Pile length (m, or ft if in_feet is supplied)
+in_feet: Optional: any value means lengths are in feet
 returns: Labelled table: shaft capacity, λ, average Su and σ'v.
-notes: λ comes from pile_sidefriction_lambda (power-law fit, 0.45); earlier versions used 0.091 + 23.37 (L_ft + 27.05)^-1.227.
+notes: λ comes from pile_shaft_lambda_factor (power-law fit, 0.45); earlier versions used 0.091 + 23.37 (L_ft + 27.05)^-1.227.
 
-[PMT_shaftFriction]
-pl: Limit pressure pl (MPa); accepts a column
-i: LCPC curve number 1–7
+[pile_shaft_PMT]
+limit_pressure: Limit pressure pl (MPa); accepts a column
+curve_number: LCPC curve number 1–7
 returns: Unit shaft friction qs (MPa).
 
 [PMT_settlement_lambda]
@@ -852,8 +852,8 @@ ft_: Optional units flag: omit for B0 = 0.6 m; any value for B0 = 2 ft
 returns: Labelled table: total, volumetric and deviatoric settlement, α, λ, Ec, Ed.
 notes: Supplying ft_ (even FALSE) selects B0 = 2; omitting it selects B0 = 0.6.
 
-[lateralpile_capacity]
-embedded_length: Embedded length of the pile L (m); a single value or, for lateralpile_capacity, a column of lengths
+[lateral_pile_capacity]
+embedded_length: Embedded length of the pile L (m); a single value or, for lateral_pile_capacity, a column of lengths
 load_height: Height of the lateral load above the ground e (m), used as entered for free and fixed heads; 0 for a load (or cap) at the ground
 diameter: Pile diameter or width b (m)
 yield_moment: Yield (plastic) moment of the pile section My (kN·m), optional; omitted or 0: the pile never yields (no long or intermediate pile)
@@ -866,8 +866,8 @@ notes: Broms: the soil pressure is ±pu, reversed below the rotation point, in c
 notes: Short pile: no hinge (fixed head: the pile translates). Intermediate (fixed head only): hinge at the cap. Long: hinge at depth where the shear is zero and M = My (fixed head: 2My, two hinges).
 notes: Design (embedded length for a load P): Goal Seek on the Pult cell, by changing L.
 
-[lateralpile_reaction]
-embedded_length: Embedded length of the pile L (m); a single value or, for lateralpile_capacity, a column of lengths
+[lateral_pile_reaction]
+embedded_length: Embedded length of the pile L (m); a single value or, for lateral_pile_capacity, a column of lengths
 load_height: Height of the lateral load above the ground e (m), used as entered for free and fixed heads; 0 for a load (or cap) at the ground
 diameter: Pile diameter or width b (m)
 yield_moment: Yield (plastic) moment of the pile section My (kN·m), optional; omitted or 0: the pile never yields (no long or intermediate pile)
@@ -876,17 +876,17 @@ undrained_strength: Undrained shear strength su (kPa) for clay; leave blank (or 
 friction_angle: Friction angle φ (degrees) for sand
 unit_weight: Unit weight γ (kN/m³) for sand; use the submerged unit weight γ' below the water table
 returns: Two columns {depth, pressure} (force per unit pile length) at failure for the governing mechanism: +pu down to the rotation point, −pu below; ends at the hinge of a long pile. Starts at −load_height when the load is above the ground.
-notes: Calls lateralpile_capacity and lateralpile_soil_resistance. Use it as the reaction argument of lateralpile_profile, or to plot the pressure.
+notes: Calls lateral_pile_capacity and lateral_pile_soil_resistance. Use it as the reaction argument of lateral_pile_profile, or to plot the pressure.
 
-[lateralpile_profile]
-reaction: Two columns {depth, pressure}, depth increasing downward, the first row at the load: from lateralpile_reaction or typed by hand (repeat a depth where the pressure jumps)
+[lateral_pile_profile]
+reaction: Two columns {depth, pressure}, depth increasing downward, the first row at the load: from lateral_pile_reaction or typed by hand (repeat a depth where the pressure jumps)
 lateral_load: Lateral load P at the first row (kN)
-head_moment: Moment applied at the head (kN·m), optional, default 0; the head moment row of lateralpile_capacity for a fixed head
+head_moment: Moment applied at the head (kN·m), optional, default 0; the head moment row of lateral_pile_capacity for a fixed head
 toe_force: Concentrated force at the bottom (kN), optional, default 0 (e.g. Broms' toe force in sand)
 returns: Header + {Depth, Pressure, Shear, Moment}.
 notes: Integrates from the head with shear_moment_profile. Equilibrium is not assumed: the bottom row (V = 0, M = 0) checks it.
 
-[lateralpile_soil_resistance]
+[lateral_pile_soil_resistance]
 top_depth: Top of the depth range (m)
 bottom_depth: Bottom of the depth range (m)
 diameter: Pile diameter or width b (m)
@@ -894,7 +894,7 @@ undrained_strength: Undrained shear strength su (kPa) for clay; leave blank (or 
 friction_angle: Friction angle φ (degrees) for sand
 unit_weight: Unit weight γ (kN/m³) for sand
 returns: Two columns {depth, pu} from top_depth to bottom_depth (force per unit pile length; 4 rows in clay across 1.5b, 2 rows otherwise).
-notes: Helper of lateralpile_capacity (with pressure_forceMoment) and lateralpile_reaction.
+notes: Helper of lateral_pile_capacity (with pressure_forceMoment) and lateral_pile_reaction.
 
 [Rankine_Kp]
 friction_angle: Friction angle φ (degrees)
