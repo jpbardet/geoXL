@@ -19,44 +19,44 @@ returns: Text with the add-in version and release date.
 
 [bearing_capacity]
 author: Method name: terzaghi, prandtl, meyerhof, hansen, vesic or ec7
-phi: Soil friction angle in degrees
-coh: Soil cohesion in stress units
-q: Effective surcharge at foundation level, in stress units
-gam: Soil unit weight consistent with footing dimensions and stress units
-B: Original footing width
-L: Optional length; omitted or 0 selects a strip footing
-D: Optional embedment depth, default 0
-eB: Optional eccentricity across B, default 0
-eL: Optional eccentricity across L, default 0
-use: Optional factor selector: "sdi" (default) applies shape and depth factors; "s" applies shape only; omit a letter to disable that factor
-out: Optional output: 0 (default) returns total capacity; 1 returns a breakdown table; 2 returns the three capacity terms
+friction_angle: Soil friction angle in degrees
+cohesion: Soil cohesion in stress units
+surcharge: Effective surcharge at foundation level, in stress units
+unit_weight: Soil unit weight consistent with footing dimensions and stress units
+footing_width: Original footing width
+footing_length: Optional length; omitted or 0 selects a strip footing
+footing_depth: Optional embedment depth, default 0
+eccentricity_width: Optional eccentricity across B, default 0
+eccentricity_length: Optional eccentricity across L, default 0
+factors_used: Optional factor selector: "sdi" (default) applies shape and depth factors; "s" applies shape only; omit a letter to disable that factor
+output_type: Optional output: 0 (default) returns total capacity; 1 returns a breakdown table; 2 returns the three capacity terms
 returns: Vertical ultimate bearing pressure, a calculation table, or a three-row vector of cohesion, surcharge and soil-weight contributions.
 notes: Version 0.22 changes the argument order: author comes first. Earlier calls beginning with cohesion must be revised. This function handles vertical loads; use bearing_capacity_inclined for inclined loads.
 notes: Uses effective footing width for the soil-weight load term and effective width/length ratio for shape factors. Depth factors use original D/B. All terms use consistent units; for kN and metres the result is kPa.
 notes: Supply positive effective footing dimensions. A strip footing uses unit out-of-plane length. This evaluates an ultimate capacity relation; apply the safety/design factors appropriate to your calculation separately.
 
 [bearing_depthFactors]
-DB: Depth ratio D/B
-phi: Friction angle φ (degrees)
+depth_width_ratio: Depth ratio D/B
+friction_angle: Friction angle φ (degrees)
 author: Method: "terzaghi", "prandtl", "meyerhof", "hansen", "vesic" or "ec7"
 returns: Column {dc; dq; dγ}.
 
 [bearing_factors]
-phi: Friction angle φ (degrees)
-author_: Method: "terzaghi", "prandtl", "meyerhof", "hansen", "vesic" or "ec7"
+friction_angle: Friction angle φ (degrees)
+author: Method: "terzaghi", "prandtl", "meyerhof", "hansen", "vesic" or "ec7"
 returns: Column {Nc; Nq; Nγ}.
 
 [bearing_shapeFactors]
-BL: Effective width/length ratio; 0 represents a strip footing
-phi: Friction angle in degrees
+width_length_ratio: Effective width/length ratio; 0 represents a strip footing
+friction_angle: Friction angle in degrees
 author: terzaghi, prandtl, meyerhof, hansen, vesic or ec7
-opt_: Optional argument; supplying it selects Terzaghi circular sγ=0.6, regardless of its value
+circular: Optional; supplying any value selects the Terzaghi circular footing, sγ = 0.6
 returns: Three-row vector {sc; sq; sγ} for the chosen bearing method.
-notes: Updated method-specific shape expressions include Meyerhof low-friction behavior, Hansen/Vesic undrained sc=1+0.2*BL, and EC7 shape factors. Supplying opt_ is significant even when its value is FALSE.
+notes: Updated method-specific shape expressions include Meyerhof low-friction behavior, Hansen/Vesic undrained sc=1+0.2*BL, and EC7 shape factors. Supplying circular is significant even when its value is FALSE.
 
 [bearing_Skempton]
-DB: Depth ratio D/B (capped at 6)
-BL: Shape ratio B/L
+depth_width_ratio: Depth ratio D/B (capped at 6)
+width_length_ratio: Shape ratio B/L
 returns: Skempton Nc (dimensionless) for undrained bearing, qu = cu·Nc + q.
 
 [classify_AASHTO]
@@ -160,6 +160,7 @@ delta: Wall friction angle δ (degrees)
 g: Unit weight γ (kN/m³)
 h: Wall height H (m)
 returns: Column {W; R; P; K}, forces per unit wall length.
+notes: Coulomb_cohesiveforces with zero cohesion (its rows W, R, P, K).
 
 [coulomb_K]
 phi: Friction angle φ (degrees)
@@ -333,10 +334,10 @@ X: Angle (degrees)
 returns: sin(X).
 
 [SPT_bearing]
-z: Column of depths (m)
-N: Column of SPT N values (or a single N)
-B: Footing width (m)
-D: Footing depth (m)
+depths: Column of depths (m)
+blow_counts: Column of SPT N values (or a single N)
+footing_width: Footing width (m)
+footing_depth: Footing depth (m)
 author: "bowles", "meyerhof" or "terzaghi"
 returns: Allowable bearing pressure (kPa) with N averaged from D to D + B.
 
@@ -445,23 +446,23 @@ pile: Pile installation type
 returns: Row {kp, shaft-friction curve number}.
 
 [CPT_average_qc]
-z: Column of depths (m)
-qc: Column of cone resistances qc
-D: Footing depth (m)
-B: Footing width (m)
+depths: Column of depths (m)
+cone_resistances: Column of cone resistances qc
+footing_depth: Footing depth (m)
+footing_width: Footing width (m)
 author: "meyerhof" (D to D + 1.5B) or "robertson" (D to D + B)
 returns: Average qc over the influence zone.
 
 [CPT_bearing_Meyerhof_k]
-B: Footing width (m)
-D: Footing depth (m)
-dw: Depth of the water table (m)
-m: Optional: any value selects the 12.19 divisor instead of 40
+footing_width: Footing width (m)
+footing_depth: Footing depth (m)
+water_table_depth: Depth of the water table (m)
+metric_units: Optional: any value selects the divisor 12.19 (= 40 × 0.3048) instead of 40
 returns: Factor k including the water-table corrections Cw1, Cw2; multiply by the average qc.
 
 [CPT_bearing_Robertson_k]
-B: Footing width (m)
-D: Footing depth (m)
+footing_width: Footing width (m)
+footing_depth: Footing depth (m)
 shape: "square" or "circular"
 density: "dense" or "loose"
 returns: Bearing factor k (chart fit); qu = k·qc.
@@ -596,25 +597,25 @@ Epl: Ratio E/pl
 returns: Ménard rheological factor α.
 
 [PMT_bearing_limitPressure]
-z: Column of test depths (m)
-pl: Column of limit pressures pl
-B: Footing width (m)
-D: Footing depth (m)
+depths: Column of test depths (m)
+limit_pressures: Column of limit pressures pl
+footing_width: Footing width (m)
+footing_depth: Footing depth (m)
 returns: Column {ple; De}: equivalent limit pressure (geometric mean from D to D + 1.5B) and equivalent embedment.
 
 [PMT_bearing_Menard]
-z: Column of test depths (m)
-pl: Column of limit pressures pl
-B: Footing width (m)
-D: Footing depth (m)
-L: Footing length (m)
+depths: Column of test depths (m)
+limit_pressures: Column of limit pressures pl
+footing_width: Footing width (m)
+footing_depth: Footing depth (m)
+footing_length: Footing length (m)
 soil: Ménard category "I", "II", "III" or "IIIA"
-g: Unit weight above footing level
+unit_weight: Unit weight above footing level
 returns: Labelled column {qu; ple; k}, qu = k·ple + γ·De.
 
 [PMT_bearing_Menard_k]
-H: Ratio De/(B/2)
-BL: Shape ratio B/L
+relative_embedment: Ratio De/(B/2)
+width_length_ratio: Shape ratio B/L
 soil: Ménard category "I", "II", "III" or "IIIA"
 returns: Bearing factor k, interpolated between strip and square.
 
@@ -814,21 +815,21 @@ D: Footing depth (m)
 returns: Labelled table: Ec, Ed and equivalent pl, then the 16 sub-layer values.
 
 [PMT_bearing_Eurocode]
-z: Column of test depths (m)
-pl: Column of limit pressures pl (MPa)
-B: Footing width (m)
-D: Footing depth (m)
-L: Footing length (m)
+depths: Column of test depths (m)
+limit_pressures: Column of limit pressures pl (MPa)
+footing_width: Footing width (m)
+footing_depth: Footing depth (m)
+footing_length: Footing length (m)
 soil: "clay silt", "sand gravel" or "chalk"
-g: Unit weight above footing level
+unit_weight: Unit weight above footing level
 returns: Labelled column {qu; ple; k}.
 
 [PMT_bearing_eurocode_k]
-B: Footing width (m)
-L: Footing length (m)
-D: Embedment (m)
-pl: Limit pressure pl (MPa)
-soil_: "clay silt", "sand gravel" or "chalk"
+footing_width: Footing width (m)
+footing_length: Footing length (m)
+embedment_depth: Embedment (m)
+limit_pressure: Limit pressure pl (MPa)
+soil_type: "clay silt", "sand gravel" or "chalk"
 returns: Bearing factor k.
 
 [PMT_settlement_basic]
@@ -931,9 +932,9 @@ returns: Header + {Depth, Pressure, Shear, Moment}.
 notes: The general tool for sheet-pile walls, retaining walls and piles. Replaces pressure_shear_moment (no loads; pass subdivisions = 20 for the same rows) and pressure_shear_moment_anchor (anchor = one load of type "force").
 
 [SPT_bearing_direct]
-N: SPT blow count N (average below the footing)
-B: Footing width (m)
-D: Footing depth (m)
+blow_count: SPT blow count N (average below the footing)
+footing_width: Footing width (m)
+footing_depth: Footing depth (m)
 author: "bowles", "meyerhof" or "terzaghi"
 returns: Allowable bearing pressure (kPa).
 
@@ -1177,35 +1178,35 @@ returns: Water dynamic viscosity in g/(cm*s), equivalently poise, from the cubic
 notes: Evaluates -1.0169e-7*T^3 + 1.1148e-5*T^2 - 5.6844e-4*T + 0.017772. Multiply by 0.1 for Pa*s. This is dynamic viscosity, not kinematic viscosity. The source table contains 4 degrees Celsius and 16 through 30 degrees Celsius; do not assume accuracy beyond the calibration data.
 
 [bearing_effective]
-B: Original footing width
-L: Optional footing length; omitted or 0 represents a strip footing
-eB: Optional load eccentricity across B, default 0
-eL: Optional load eccentricity across L, default 0
+footing_width: Original footing width
+footing_length: Optional footing length; omitted or 0 represents a strip footing
+eccentricity_width: Optional load eccentricity across B, default 0
+eccentricity_length: Optional load eccentricity across L, default 0
 returns: Four-row vector {B′; L′; A′; B′/L′}. For a strip footing L′=0, A′=B′ per unit length, and the ratio is 0.
 notes: Computes B-2*eB and L-2*eL, then orders non-strip effective dimensions so B′ is the smaller. Supply eccentricities that leave positive effective dimensions. Used by the bearing-capacity functions.
 
 [bearing_capacity_inclined]
 author: Inclination method: meyerhof, hansen, vesic or ec7
-phi: Soil friction angle in degrees
-coh: Cohesion in stress units
-q: Effective surcharge at foundation level
-gam: Soil unit weight consistent with the dimensions
-B: Original footing width
-H: Horizontal load when V is supplied; when V is omitted or 0, H is tan(delta), the inclination ratio at failure
-V: Optional positive vertical load; omitted or 0 selects fixed-inclination failure iteration
-L: Optional footing length; omitted or 0 means strip
-D: Optional embedment depth, default 0
-eB: Optional eccentricity across B, default 0
-eL: Optional eccentricity across L, default 0
-use: Optional factor selector, default "sdi"
-out: Optional output: 0 returns capacity; 1 returns a breakdown table; 2 returns {ic; iq; iγ}
-omega: Optional horizontal-load azimuth in degrees for Vesic/EC7, default 0; unsupported for Meyerhof/Hansen
-ca: Optional adhesion for Hansen/Vesic, default cohesion; not used by Meyerhof/EC7
+friction_angle: Soil friction angle in degrees
+cohesion: Cohesion in stress units
+surcharge: Effective surcharge at foundation level
+unit_weight: Soil unit weight consistent with the dimensions
+footing_width: Original footing width
+horizontal_load: Horizontal load H when vertical_load is supplied; when vertical_load is omitted or 0, H is tan(δ), the inclination ratio at failure
+vertical_load: Optional positive vertical load; omitted or 0 selects fixed-inclination failure iteration
+footing_length: Optional footing length; omitted or 0 means strip
+footing_depth: Optional embedment depth, default 0
+eccentricity_width: Optional eccentricity across B, default 0
+eccentricity_length: Optional eccentricity across L, default 0
+factors_used: Optional factor selector, default "sdi"
+output_type: Optional output: 0 returns capacity; 1 returns a breakdown table; 2 returns {ic; iq; iγ}
+load_azimuth: Optional horizontal-load azimuth in degrees for Vesic/EC7, default 0; unsupported for Meyerhof/Hansen
+adhesion: Optional adhesion for Hansen/Vesic, default cohesion; not used by Meyerhof/EC7
 edition: Optional EC7 edition, 2004 (default) or 2025
-expq: Optional Hansen surcharge inclination exponent, default 3
-expg: Optional Hansen soil-weight inclination exponent, default 3
+surcharge_exponent: Optional Hansen surcharge inclination exponent, default 3
+weight_exponent: Optional Hansen soil-weight inclination exponent, default 3
 returns: Inclination-reduced ultimate bearing pressure, a calculation table, or the three inclination factors. Unsupported method/option combinations return an explanatory message.
-notes: Applies method-specific inclination factors to the vertical capacity contributions. With V omitted or 0, performs 30 fixed-point iterations at the specified H/V ratio; no convergence flag is returned.
+notes: Applies method-specific inclination factors to the vertical capacity contributions. With vertical_load omitted or 0, performs 30 fixed-point iterations at the specified H/V ratio; no convergence flag is returned.
 notes: EC7 edition 2025 modifies the soil-weight contribution and adhesion treatment. The method and edition must match the design calculation. Supply nonnegative load magnitudes and valid positive effective dimensions. This is separate from bearing_capacity, which handles vertical loads.
 
 [mse_levels]
@@ -2300,13 +2301,13 @@ friction_angle: Friction angle phi (degrees)
 returns: Ka = (1 - sin phi)/(1 + sin phi).
 
 [PMT_bearing]
-z: Column of test depths (m)
-pl: Column of limit pressures pl
-B: Footing width (m)
-D: Footing depth (m)
-L: Footing length (m)
+depths: Column of test depths (m)
+limit_pressures: Column of limit pressures pl
+footing_width: Footing width (m)
+footing_depth: Footing depth (m)
+footing_length: Footing length (m)
 soil: Menard category ("I", "II", "III", "IIIA") or Eurocode soil ("clay silt", "sand gravel", "chalk")
-g: Unit weight above footing level
+unit_weight: Unit weight above footing level
 method: "menard" or "eurocode"
 returns: Labelled column {ultimate pressure; ple; k}.
 notes: PMT_bearing_Menard and PMT_bearing_Eurocode call this function.
@@ -2319,3 +2320,10 @@ s_minus_t: Column of s' - t (cell pressure minus back pressure, minus pore press
 ref: Input column that sets the number of rows kept
 returns: Columns {axial strain; second column; q; t; s'; t/s'} trimmed to the data.
 notes: Shared by triaxial_drained and triaxial_undrained.
+
+[newton_solve2]
+residual: LAMBDA(x1, x2) that returns the column {f1; f2} of the two equations to bring to zero
+start: Starting values {x1; x2}
+iterations: Number of Newton iterations
+returns: Column {x1; x2} after the iterations.
+notes: Derivatives by forward differences with step 1e-6 x2. Used by sheetpile_cantilever_design (40 iterations) and sheetpile_cantilever_profile_design (25 iterations) for the rotation and toe depths.

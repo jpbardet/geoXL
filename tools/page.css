@@ -52,3 +52,5 @@ main h2{font-size:19px;margin:28px 0 8px;padding-bottom:4px;border-bottom:2px so
 /* Let long names wrap inside guide tables on narrow screens. */
 .guide .args{table-layout:fixed}.guide .args code{overflow-wrap:anywhere;word-break:break-word}
 .muted{color:var(--muted)}.args th[colspan]{text-align:left;background:var(--hover)}
+#toTop{position:fixed;right:18px;bottom:18px;z-index:50;padding:8px 14px;font-size:14px;border-radius:20px;box-shadow:0 2px 8px rgba(0,0,0,.25);opacity:0;pointer-events:none;transition:opacity .2s}
+#toTop.show{opacity:1;pointer-events:auto}@media print{#toTop{display:none}}

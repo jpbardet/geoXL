@@ -80,3 +80,8 @@ for(const p of PANELS)$('tab-'+p).onclick=()=>{history.replaceState(null,'','#'+
 document.querySelectorAll('.tab').forEach((t,i,all)=>t.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const n=all[(i+(e.key==='ArrowRight'?1:all.length-1))%all.length];n.focus();n.click();}}));
 window.addEventListener('hashchange',route);route();
 loadLibrary();
+// Back-to-top button: appears after scrolling down, returns to the top of the page.
+(()=>{const b=document.createElement('button');b.id='toTop';b.type='button';b.textContent='↑ Top';
+b.title='Back to the top';b.setAttribute('aria-label','Back to the top of the page');
+b.onclick=()=>window.scrollTo({top:0,behavior:'smooth'});document.body.appendChild(b);
+const f=()=>b.classList.toggle('show',window.scrollY>400);addEventListener('scroll',f,{passive:true});f();})();

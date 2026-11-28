@@ -2,8 +2,8 @@
 # One name per line, exactly as in library/geoXL.txt. Functions they call are added automatically.
 # Raise the version whenever this list changes or a listed function (or one it calls) changes;
 # the build refuses to overwrite a published geolabXL snapshot with different content.
-version: 0.19
-date: 2026-11-23
+version: 0.20
+date: 2026-11-28
 
 # Water content, specific gravity and water properties
 water_content
