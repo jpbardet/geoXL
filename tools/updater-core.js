@@ -247,6 +247,8 @@ function dIsLambda(formula){return /^_xlfn\.LAMBDA\(/i.test(formula);}
 const RENAMED={'spt.bearing':'SPT_bearing_direct','pmt.settlement':'PMT_settlement_basic'};
 // Calls already renamed by an earlier update but still written with the old arguments:
 // name -> {argument count: current function with those arguments}.
+// Old name (lowercase) -> current name.
+const RENAMED_FUNCTIONS={stress_forcemoment:'stress_force_moment',stress_mohrcircle:'stress_Mohr_circle'};
 const BY_ARGUMENTS={'spt_bearing':{4:'SPT_bearing_direct'},'pmt_settlement':{8:'PMT_settlement_basic'}};
 // Rename only aliases that map unambiguously to a name in the selected library.
 function dottedAliases(lib,existing=[]) {
@@ -288,6 +290,13 @@ function dottedAliases(lib,existing=[]) {
       const key=node.getAttribute('name').toLowerCase();
       if(key.replace(/^(?:geoexcel|geoxl)[._]/,'').replace(/\./g,'_')===old)aliases.set(key,target);
     }
+  }
+  // Functions renamed in a later release (0.47: words separated by underscores).
+  // Cell formulas that call the old name are rewritten and the old definition is removed.
+  for(const [old,target] of Object.entries(RENAMED_FUNCTIONS)) {
+    if(!lib.defs.has(target.toLowerCase()))continue;
+    for(const spelling of [old,old.replace(/_/g,'.')])
+      for(const prefix of ['','geoexcel.','geoxl.'])aliases.set(prefix+spelling,lib.defs.get(target.toLowerCase()).name);
   }
   aliases.libNames=new Map(lib.all.map(d=>[d.name.toLowerCase(),d.name]));
   aliases.argumentRules={};

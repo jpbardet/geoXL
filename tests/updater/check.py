@@ -144,6 +144,10 @@ def apply_arg_rules(toks):
                 if rule and n in rule: toks[start - 1] = rule[n]
     return toks
 
+# Functions renamed in a later release, read from the updater itself so the two stay in step.
+_m = re.search(r"const RENAMED_FUNCTIONS=\{(.*?)\};", (ROOT / "tools/updater-core.js").read_text())
+RENAMED_FUNCTIONS = dict(re.findall(r"(\w+):'(\w+)'", _m.group(1))) if _m else {}
+
 PREFIX = re.compile(r"^(?:_xldudf_(?:geoxl|geoexcel)_|(?:geoxl|geoexcel)\.)(.+)$", re.I)
 def rename(f, mapping):
     out = []
@@ -186,6 +190,9 @@ for r in run["results"]:
             alt = RENAMED.get(n.lower())
             if alt and SIG.get(alt.lower()) and lambda_params(body) and lambda_params(body)[1] == SIG[alt.lower()][1]:
                 mapping[n.lower()] = alt      # older argument list: continues under the other current name
+    # functions renamed in a later release (RENAMED_FUNCTIONS in tools/updater-core.js)
+    for old, nw in RENAMED_FUNCTIONS.items():
+        for spelling in (old, old.replace("_", ".")): mapping.setdefault(spelling, nw)
     # 4. formulas unchanged except renames
     changed = renamed = 0
     for key, f0 in orig["formulas"].items():

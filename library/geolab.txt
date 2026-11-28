@@ -2,7 +2,7 @@
 # One name per line, exactly as in library/geoXL.txt. Functions they call are added automatically.
 # Raise the version whenever this list changes or a listed function (or one it calls) changes;
 # the build refuses to overwrite a published geolabXL snapshot with different content.
-version: 0.21
+version: 0.22
 date: 2026-11-28
 
 # Water content, specific gravity and water properties
@@ -92,9 +92,9 @@ consolidation_steps
 consolidation_weight_volume
 
 # Stress, shear strength and triaxial tests (Parts 5 and 7)
-Stress_Mohr
+stress_Mohr
 stress_Mohr_pole
-stress_Mohrcircle
+stress_Mohr_circle
 stress_Mohr_failure
 direct_shear_area
 direct_shear_results

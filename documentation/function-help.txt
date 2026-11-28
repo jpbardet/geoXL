@@ -361,15 +361,15 @@ s: Effective vertical stress σ'v (needed by schmertman and hatanaka; kPa for ha
 pa: Atmospheric pressure in the same unit as s (needed by schmertman)
 returns: Friction angle φ (degrees).
 
-[stress_ForceMoment]
-A: Segment start {x, y}
-B: Segment end {x, y}
-sa: Stresses at A {normal, shear}
-sb: Stresses at B {normal, shear}
+[stress_force_moment]
+point_a: Segment start {x, y}
+point_b: Segment end {x, y}
+stresses_a: Stresses at A {normal, shear}
+stresses_b: Stresses at B {normal, shear}
 returns: 3 × 3 table: force components, moment and point of application.
 notes: A zero mean normal stress makes the point of application undefined.
 
-[Stress_Mohr]
+[stress_Mohr]
 pole_normal_stress: Normal stress at the pole
 pole_shear_stress: Shear stress at the pole
 orientation: Orientation of the surface (deg)
@@ -396,13 +396,13 @@ orientation_b: Optional orientation of surface b (deg); default orientation_a + 
 returns: 7 x 4 labelled table: centre, radius, stress b, pole and principal stresses with surface orientations.
 notes: 0.45 adds orientation_b; orientations are wrapped to (-90, 90].
 
-[stress_Mohrcircle]
+[stress_Mohr_circle]
 circle_center: Centre of the circle
 circle_radius: Radius of the circle
 number_of_points: Optional number of intervals; default 20
 upper_half: Optional TRUE for the upper half only (tau >= 0)
 returns: Header {sig, tau} and number_of_points + 1 points for an XY scatter chart.
-notes: 0.45 adds number_of_points and upper_half; circle.Mohr of earlier workbooks is stress_Mohrcircle(s, t, 18, TRUE).
+notes: 0.45 adds number_of_points and upper_half; circle.Mohr of earlier workbooks is stress_Mohr_circle(s, t, 18, TRUE).
 
 [tand]
 X: Angle (degrees)
@@ -2233,8 +2233,8 @@ magnification: Scale factor for the chart
 returns: Header and points {x, y} of the normal axis, the strain vector and its normal part.
 
 [stress_Mohr_Coulomb]
-s_t: Two columns: s' (centre) and t (radius) of the failure circles
-s_upper: Optional upper s' of each range, in a row or a column; the first range starts at 0. Default: one range up to the largest s'
+failure_circles: Two columns: s' (centre) and t (radius) of the failure circles
+range_upper_limits: Optional upper s' of each range, in a row or a column; the first range starts at 0. Default: one range up to the largest s'
 returns: 8 rows, one column per range plus the end vertex: phi (deg), c, slope m = sin phi and intercept a in the s-t plane, then the envelope vertices sigma, tau, s, t.
 notes: Each range is fitted on its own (least squares of t on s'); consecutive lines join where they cross, which need not be at the range limits.
 notes: A range with fewer than two points gives #DIV/0! in its own column only.

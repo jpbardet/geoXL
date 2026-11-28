@@ -14,7 +14,7 @@ The textbook explains the teaching workbooks.
 
 The updater reads `docs/library/current.json` and verifies the version and
 SHA256 of its published library snapshot. It does not fetch the development
-Gist. Current published version: 0.47 (2026-11-28); earlier snapshots are kept under `docs/library/releases/`, and a frozen copy of each release page under `docs/releases/`. Native Excel
+Gist. Current published version: 0.48 (2026-11-28); earlier snapshots are kept under `docs/library/releases/`, and a frozen copy of each release page under `docs/releases/`. Native Excel
 numerical and iterative-tool release validation remains pending.
 
 Development tools, candidate testing and future release approval are maintained
@@ -36,6 +36,8 @@ Version 0.23 removes `bearing_inclinationFactors`; `bearing_capacity_inclined(..
 Version 0.24 adds nine mse_ functions for mechanically stabilized earth walls: earth pressure coefficient Kr (Rankine, AASHTO/FHWA simplified, coherent gravity), active zone (Rankine or bilinear), pullout factor F*, internal and external stability tables for ASD or LRFD, chart data, and a result reader. No existing function changed.
 
 Version 0.25 adds 13 soil-laboratory functions and the separate laboratory page geolabXL 0.1. No existing function changed.
+
+Version 0.48 renames two stress functions so that every word is separated by an underscore: stress_ForceMoment becomes stress_force_moment and stress_Mohrcircle becomes stress_Mohr_circle (names of people keep their capital); Stress_Mohr is written stress_Mohr. The updater rewrites workbook formulas that call the old names. stress_force_moment and stress_Mohr_Coulomb take explicit argument names; results are unchanged. geolabXL 0.22 is rebuilt from it.
 
 Version 0.47 continues the explicit argument names: the soil classification group (classify_ASTM, classify_CPT_LCPC, classify_PMT_LCPC: percent_passing_no4, cone_resistance, limit_pressure, soil_type, pile_type, ...) and the elastic_ functions (circle_radius, radial_distance, depth, poisson_ratio, strip_width, horizontal_offset, ...). classify_Plasticity is renamed classify_plasticity (Excel names ignore case, so existing formulas keep working) and tests its defaulted organic flag. Argument order is unchanged everywhere. geolabXL 0.21 is rebuilt from it.
 

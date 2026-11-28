@@ -1,4 +1,4 @@
-// GeoEXCEL version 0.47 — complete consolidated named-LAMBDA library (documented)
+// GeoEXCEL version 0.48 — complete consolidated named-LAMBDA library (documented)
 // Module name: GeoEXCEL
 // Paste this entire file into the GeoEXCEL module in Excel Labs.
 // Local names use underscores. Worksheet example: =GeoEXCEL.water_pressure(3, 2)
@@ -7,7 +7,7 @@
 // Angles are in degrees unless stated otherwise. Use consistent units throughout.
 // 0.11 (2026-10-16): version() added; pressure_shear_moment_anchor local r renamed profileRows;
 //                    Stress2024.xlsx checked: its 3 LAMBDAs are already in the library as
-//                    Stress_Mohr, stress_Mohr_pole, stress_Mohrcircle (same formulas).
+//                    stress_Mohr, stress_Mohr_pole, stress_Mohr_circle (same formulas).
 // 0.12 (2026-10-16): classify_ASTM2487 added (ASTM D2487 flowchart workbook).
 // 0.13 (2026-10-16): tree_lines and tree_path removed; the flowchart workbook now draws paths with plain formulas.
 // 0.14 (2026-10-18, candidate): ASTMtable restored as a library constant (100 ASTM group names, no worksheet needed);
@@ -118,9 +118,9 @@
 //                    functions and maximum_amplitude; reliability functions (block_*, hlrf_step, lognormal_*, beta_lognormal,
 //                    phi_fit, phi_calibration); strain_element, strain_face_element, strain_vector_plot; stress_Mohr_Coulomb;
 //                    min_by_row, max_by_row, average_between, map_rows, rectangle_points, wall_plot_data.
-//                    Stress_Mohr, stress_Mohr_pole, stress_Mohr_failure, Rankine_stress take the Stress2024 versions
+//                    stress_Mohr, stress_Mohr_pole, stress_Mohr_failure, Rankine_stress take the Stress2024 versions
 //                    (descriptive argument names, same order; orientations wrapped to (-90, 90]; stress_Mohr_pole takes an
-//                    optional orientation_b). stress_Mohrcircle takes optional number_of_points and upper_half (replaces
+//                    optional orientation_b). stress_Mohr_circle takes optional number_of_points and upper_half (replaces
 //                    circle.Mohr). pile_sidefriction_lambda uses the 45-point power-law fit of Axial_Piles_2024.
 //                    Shared code (same results, checked in tests/refactor045): new unit_weight_water (9.81 default in
 //                    11 functions), integrate_trapezoid (pile shaft and tip integrals, seepage_segstats), Rankine_Ka (with
@@ -128,7 +128,7 @@
 //                    Eurocode), triaxial_table. pile_tip_Meyerhof/vesic call their factor functions; pile_shaft_alpha and
 //                    pile_capacity_alpha call pile_sidefriction_alpha; slope_friction_FS calls slope_friction_circle_fct;
 //                    pipette_grain_size and sedimentation_diameter call hydrometer_grainSize; stress_Mohr_failure and
-//                    stress_Mohr_pole find the pole with Stress_Mohr; the seepage stencils relax with seepage_relax
+//                    stress_Mohr_pole find the pole with stress_Mohr; the seepage stencils relax with seepage_relax
 //                    (a negative w now keeps the node, as in seepage_relax). soil_weight_volume: argument unit_weight_water
 //                    renamed water_unit_weight (same position).
 //                    lateralpile_reaction: depth tests wrapped in AND() so the profile spills when the capacity
@@ -151,9 +151,14 @@
 //                    radial_distance, depth, poisson_ratio; B, x, y -> strip_width, horizontal_offset, depth;
 //                    elastic_Janbu_mu1 (LB, DB -> thickness_width_ratio H/B, length_width_ratio). Same results.
 //                    classify_Plasticity renamed classify_plasticity (Excel names ignore case: workbook calls unchanged).
+// 0.48 (2026-11-28): Function names: words separated by underscores, lowercase except names of people:
+//                    stress_ForceMoment -> stress_force_moment, stress_Mohrcircle -> stress_Mohr_circle (the updater
+//                    rewrites workbook calls to the old names), Stress_Mohr -> stress_Mohr (case only).
+//                    stress_force_moment (point_a, point_b, stresses_a, stresses_b) and stress_Mohr_Coulomb
+//                    (failure_circles, [range_upper_limits]) take explicit argument names. Same results.
 
 /** Library version and release date, as text. Use =GeoEXCEL.version() to check which version is installed. */
-version = LAMBDA("GeoEXCEL 0.47 (2026-11-28)");
+version = LAMBDA("GeoEXCEL 0.48 (2026-11-28)");
 
 /** Angle in degrees of the point (x, y), like ATAN2 but with y first. */
 atan2d = LAMBDA(y,x,DEGREES(ATAN2(x,y)));
@@ -659,7 +664,7 @@ Rankine_Kp = LAMBDA(friction_angle,
     (1+SIN(RADIANS(friction_angle)))/(1-SIN(RADIANS(friction_angle))));
 
 /** Rankine stresses on a wall from the Mohr circle (labelled table): lateral pressure coefficient and inclination, stresses parallel to the slope, at the pole and on the wall. */
-Rankine_stress = LAMBDA(friction_angle,cohesion,wall_orientation,slope_angle,unit_weight_times_depth,[passive],LET(phi,friction_angle,coh,cohesion,aw,wall_orientation,bs,slope_angle,gz,unit_weight_times_depth,sa,gz*cosd(bs)^2,ta,gz*sind(bs)*cosd(bs),smf,IF(ISOMITTED(passive),stress_Mohr_failure(sa,ta,bs,phi,coh),stress_Mohr_failure(sa,ta,bs,phi,coh,1)),cm,INDEX(smf,1,2),sp,INDEX(smf,4,2),tp,INDEX(smf,4,3),st,Stress_Mohr(sp,tp,aw,cm),sb,INDEX(st,1),tb,INDEX(st,2),ib,atan2d(tb,sb),label,{"Lateral pressure coefficient and inclination =";"Normal and shear stress parallel to slope =";"Normal and shear stress at pole =";"Normal and shear stress on wall ="},HSTACK(label,VSTACK(HSTACK(sb/sa,ib),HSTACK(sa,ta),HSTACK(sp,tp),HSTACK(sb,tb)))));
+Rankine_stress = LAMBDA(friction_angle,cohesion,wall_orientation,slope_angle,unit_weight_times_depth,[passive],LET(phi,friction_angle,coh,cohesion,aw,wall_orientation,bs,slope_angle,gz,unit_weight_times_depth,sa,gz*cosd(bs)^2,ta,gz*sind(bs)*cosd(bs),smf,IF(ISOMITTED(passive),stress_Mohr_failure(sa,ta,bs,phi,coh),stress_Mohr_failure(sa,ta,bs,phi,coh,1)),cm,INDEX(smf,1,2),sp,INDEX(smf,4,2),tp,INDEX(smf,4,3),st,stress_Mohr(sp,tp,aw,cm),sb,INDEX(st,1),tb,INDEX(st,2),ib,atan2d(tb,sb),label,{"Lateral pressure coefficient and inclination =";"Normal and shear stress parallel to slope =";"Normal and shear stress at pole =";"Normal and shear stress on wall ="},HSTACK(label,VSTACK(HSTACK(sb/sa,ib),HSTACK(sa,ta),HSTACK(sp,tp),HSTACK(sb,tb)))));
 
 /** Corner points {x, y} of a rectangle, closed, for a chart (header + 5 points). */
 rectangle_points = LAMBDA(length,width,[x0],[y0],LET(ox, IF(ISOMITTED(x0), 0, x0), oy, IF(ISOMITTED(y0), 0, y0), x, ox + {0;1;1;0;0} * length, y, oy + {0;0;1;1;0} * width, VSTACK({"x","y"}, HSTACK(x, y))));
@@ -771,10 +776,9 @@ strain_face_element = LAMBDA(strain,orientation,magnification,stage,LET(angle,RA
 /** Chart lines of the strain vector on the face of given orientation and its normal part, with an axis scaled to the largest principal strain. */
 strain_vector_plot = LAMBDA(strain,orientation,magnification,LET(angle,RADIANS(orientation),normal,HSTACK(COS(angle),SIN(angle)),strain_vector,magnification*MMULT(normal,strain),normal_part,SUMPRODUCT(strain_vector,normal)*normal,radius,magnification*(ABS(INDEX(strain,1,1)+INDEX(strain,2,2))/2+SQRT(((INDEX(strain,1,1)-INDEX(strain,2,2))/2)^2+INDEX(strain,1,2)^2)),axis_length,1.2*MAX(1,radius),origin,HSTACK(0,0),VSTACK({"x","y"},origin,axis_length*normal,origin,strain_vector,origin,normal_part,normal_part,strain_vector)));
 
-/** Resultant force, moment and point of application of normal/shear stresses varying linearly along segment AB. Inputs: A, B {x, y}; sa, sb {normal, shear}. */
-stress_ForceMoment = LAMBDA(A, B, sa, sb,
-    LET(
-        v, B-A,
+/** Resultant force, moment and point of application of normal/shear stresses varying linearly along segment AB. Inputs: point_a A and point_b B {x, y}; stresses_a and stresses_b {normal, shear} at A and B. */
+stress_force_moment = LAMBDA(point_a, point_b, stresses_a, stresses_b,
+    LET(A, point_a, B, point_b, sa, stresses_a, sb, stresses_b, v, B-A,
         AB, SQRT(INDEX(v, 1)^2+INDEX(v, 2)^2),
         sm, (sa+sb)/2,
         fx, -(INDEX(sm, 1)*INDEX(v, 2)-INDEX(sm, 2)*INDEX(v, 1)),
@@ -786,19 +790,19 @@ stress_ForceMoment = LAMBDA(A, B, sa, sb,
     ));
 
 /** Normal and shear stress on the surface of given orientation (deg), from the pole and the centre of the Mohr circle. */
-Stress_Mohr = LAMBDA(pole_normal_stress,pole_shear_stress,orientation,circle_center,LET(sp,pole_normal_stress,tp,pole_shear_stress,a,orientation,cm,circle_center,chord,2*((cm-sp)*cosd(a)-tp*sind(a)),HSTACK(sp+chord*cosd(a),tp+chord*sind(a))));
+stress_Mohr = LAMBDA(pole_normal_stress,pole_shear_stress,orientation,circle_center,LET(sp,pole_normal_stress,tp,pole_shear_stress,a,orientation,cm,circle_center,chord,2*((cm-sp)*cosd(a)-tp*sind(a)),HSTACK(sp+chord*cosd(a),tp+chord*sind(a))));
 
-/** Piecewise Mohr-Coulomb envelope fitted to failure points (s', t): per range phi, c, slope and intercept in the s-t plane, then the envelope vertices in the sigma-tau and s-t planes. */
-stress_Mohr_Coulomb = LAMBDA(s_t,[s_upper],LET(x,CHOOSECOLS(s_t,1),y,CHOOSECOLS(s_t,2),upper,IF(ISOMITTED(s_upper),MAX(x),TOCOL(s_upper)),lower,IF(ROWS(upper)=1,0,VSTACK(0,DROP(upper,-1))),in_range,(x>=TOROW(lower))*(x<=TOROW(upper)),ones,SEQUENCE(1,ROWS(x),1,0),n,MMULT(ones,in_range),sum_s,MMULT(TOROW(x),in_range),sum_t,MMULT(TOROW(y),in_range),sum_ss,MMULT(TOROW(x*x),in_range),sum_st,MMULT(TOROW(x*y),in_range),m,TOCOL((n*sum_st-sum_s*sum_t)/(n*sum_ss-sum_s^2)),a,TOCOL(sum_t/n)-m*TOCOL(sum_s/n),phi,ASIN(m),cohesion,a/COS(phi),vertices,LAMBDA(intercept,slope,x_end,LET(x_v,IF(ROWS(intercept)=1,VSTACK(0,x_end),VSTACK(0,(DROP(intercept,1)-DROP(intercept,-1))/(DROP(slope,-1)-DROP(slope,1)),x_end)),VSTACK(TOROW(x_v),TOROW(VSTACK(TAKE(intercept,1),intercept)+x_v*VSTACK(TAKE(slope,1),slope))))),segment_row,LAMBDA(v,HSTACK(TOROW(v),"")),VSTACK(segment_row(DEGREES(phi)),segment_row(cohesion),segment_row(m),segment_row(a),vertices(cohesion,TAN(phi),MAX(x+y)),vertices(a,m,MAX(x)))));
+/** Piecewise Mohr-Coulomb envelope fitted to failure_circles (two columns s', t), with optional range_upper_limits of s': per range phi, c, slope and intercept in the s-t plane, then the envelope vertices in the sigma-tau and s-t planes. */
+stress_Mohr_Coulomb = LAMBDA(failure_circles,[range_upper_limits],LET(s_t, failure_circles, x,CHOOSECOLS(s_t,1),y,CHOOSECOLS(s_t,2),upper,IF(ISOMITTED(range_upper_limits),MAX(x),TOCOL(range_upper_limits)),lower,IF(ROWS(upper)=1,0,VSTACK(0,DROP(upper,-1))),in_range,(x>=TOROW(lower))*(x<=TOROW(upper)),ones,SEQUENCE(1,ROWS(x),1,0),n,MMULT(ones,in_range),sum_s,MMULT(TOROW(x),in_range),sum_t,MMULT(TOROW(y),in_range),sum_ss,MMULT(TOROW(x*x),in_range),sum_st,MMULT(TOROW(x*y),in_range),m,TOCOL((n*sum_st-sum_s*sum_t)/(n*sum_ss-sum_s^2)),a,TOCOL(sum_t/n)-m*TOCOL(sum_s/n),phi,ASIN(m),cohesion,a/COS(phi),vertices,LAMBDA(intercept,slope,x_end,LET(x_v,IF(ROWS(intercept)=1,VSTACK(0,x_end),VSTACK(0,(DROP(intercept,1)-DROP(intercept,-1))/(DROP(slope,-1)-DROP(slope,1)),x_end)),VSTACK(TOROW(x_v),TOROW(VSTACK(TAKE(intercept,1),intercept)+x_v*VSTACK(TAKE(slope,1),slope))))),segment_row,LAMBDA(v,HSTACK(TOROW(v),"")),VSTACK(segment_row(DEGREES(phi)),segment_row(cohesion),segment_row(m),segment_row(a),vertices(cohesion,TAN(phi),MAX(x+y)),vertices(a,m,MAX(x)))));
 
 /** Mohr-Coulomb failure circle through a known stress on surface a: centre, radius, pole, principal and failure stresses (labelled table). passive omitted = active. */
-stress_Mohr_failure = LAMBDA(normal_stress_a,shear_stress_a,orientation_a,friction_angle,cohesion,[passive],LET(wrap,LAMBDA(x,90-MOD(90-x,180)),sa,normal_stress_a,ta,shear_stress_a,aa,orientation_a,phi,friction_angle,coh,cohesion,sgn,IF(ISOMITTED(passive),-1,1),cm,sa/cosd(phi)^2+coh*tand(phi)+sgn*SQRT((coh+sa*tand(phi))^2-ta^2)/cosd(phi),rd,SQRT((sa-cm)^2+ta^2),pole,Stress_Mohr(sa,ta,aa,cm),sp,INDEX(pole,1),tp,INDEX(pole,2),s1_,cm+rd,s3_,cm-rd,ap,wrap(atan2d(-tp,cm-sp)+90),tol,0.000000001*rd,a1_,IF(ABS(s1_-sp)+ABS(tp)<=tol,ap,wrap(atan2d(-tp,s1_-sp))),a3_,IF(ABS(s3_-sp)+ABS(tp)<=tol,ap,wrap(atan2d(-tp,s3_-sp))),sf,cm*cosd(phi)^2-coh*sind(2*phi)/2,tfp,coh*cosd(phi)^2+cm*sind(phi)*cosd(phi),tfn,-tfp,afp,IF(ABS(sf-sp)+ABS(tfp-tp)<=tol,ap,wrap(atan2d(tfp-tp,sf-sp))),afn,IF(ABS(sf-sp)+ABS(tfn-tp)<=tol,ap,wrap(atan2d(tfn-tp,sf-sp))),header,{"","Normal stress","Shear stress","Surface orientation (deg)"},VSTACK(HSTACK("Center =",cm,"",""),HSTACK("Radius =",rd,"",""),header,HSTACK("Pole",sp,tp,ap),HSTACK("Major principal stress",s1_,0,a1_),HSTACK("Minor principal stress",s3_,0,a3_),HSTACK("Minor principal stress",s3_,0,a3_),HSTACK("Failure stress",sf,tfp,afp),HSTACK("Failure stress",sf,tfn,afn))));
+stress_Mohr_failure = LAMBDA(normal_stress_a,shear_stress_a,orientation_a,friction_angle,cohesion,[passive],LET(wrap,LAMBDA(x,90-MOD(90-x,180)),sa,normal_stress_a,ta,shear_stress_a,aa,orientation_a,phi,friction_angle,coh,cohesion,sgn,IF(ISOMITTED(passive),-1,1),cm,sa/cosd(phi)^2+coh*tand(phi)+sgn*SQRT((coh+sa*tand(phi))^2-ta^2)/cosd(phi),rd,SQRT((sa-cm)^2+ta^2),pole,stress_Mohr(sa,ta,aa,cm),sp,INDEX(pole,1),tp,INDEX(pole,2),s1_,cm+rd,s3_,cm-rd,ap,wrap(atan2d(-tp,cm-sp)+90),tol,0.000000001*rd,a1_,IF(ABS(s1_-sp)+ABS(tp)<=tol,ap,wrap(atan2d(-tp,s1_-sp))),a3_,IF(ABS(s3_-sp)+ABS(tp)<=tol,ap,wrap(atan2d(-tp,s3_-sp))),sf,cm*cosd(phi)^2-coh*sind(2*phi)/2,tfp,coh*cosd(phi)^2+cm*sind(phi)*cosd(phi),tfn,-tfp,afp,IF(ABS(sf-sp)+ABS(tfp-tp)<=tol,ap,wrap(atan2d(tfp-tp,sf-sp))),afn,IF(ABS(sf-sp)+ABS(tfn-tp)<=tol,ap,wrap(atan2d(tfn-tp,sf-sp))),header,{"","Normal stress","Shear stress","Surface orientation (deg)"},VSTACK(HSTACK("Center =",cm,"",""),HSTACK("Radius =",rd,"",""),header,HSTACK("Pole",sp,tp,ap),HSTACK("Major principal stress",s1_,0,a1_),HSTACK("Minor principal stress",s3_,0,a3_),HSTACK("Minor principal stress",s3_,0,a3_),HSTACK("Failure stress",sf,tfp,afp),HSTACK("Failure stress",sf,tfn,afn))));
 
 /** Mohr circle, pole and principal stresses from the stress on surface a and the normal stress on surface b (labelled table). Orientations in deg, counterclockwise from x. */
-stress_Mohr_pole = LAMBDA(normal_stress_a,shear_stress_a,orientation_a,normal_stress_b,[orientation_b],LET(wrap,LAMBDA(x,90-MOD(90-x,180)),sa,normal_stress_a,ta,shear_stress_a,sb,normal_stress_b,aa,orientation_a,ab,IF(ISOMITTED(orientation_b),aa+90,orientation_b),td,2*(aa-ab),dm,(sb-sa-ta*sind(td))/(1-cosd(td)),cm,sa+dm,tb,dm*sind(td)+ta*cosd(td),rd,SQRT(dm^2+ta^2),pole,Stress_Mohr(sa,ta,aa,cm),sp,INDEX(pole,1),tp,INDEX(pole,2),s1_,cm+rd,s3_,cm-rd,ap,wrap(atan2d(-tp,cm-sp)+90),tol,0.000000001*rd,a1_,IF(ABS(s1_-sp)+ABS(tp)<=tol,ap,wrap(atan2d(-tp,s1_-sp))),a3_,IF(ABS(s3_-sp)+ABS(tp)<=tol,ap,wrap(atan2d(-tp,s3_-sp))),header,{"","Normal stress","Shear stress","Surface orientation (deg)"},VSTACK(HSTACK("Center =",cm,"",""),HSTACK("Radius =",rd,"",""),header,HSTACK("Stress b",sb,tb,wrap(ab)),HSTACK("Pole",sp,tp,ap),HSTACK("Major principal stress",s1_,0,a1_),HSTACK("Minor principal stress",s3_,0,a3_))));
+stress_Mohr_pole = LAMBDA(normal_stress_a,shear_stress_a,orientation_a,normal_stress_b,[orientation_b],LET(wrap,LAMBDA(x,90-MOD(90-x,180)),sa,normal_stress_a,ta,shear_stress_a,sb,normal_stress_b,aa,orientation_a,ab,IF(ISOMITTED(orientation_b),aa+90,orientation_b),td,2*(aa-ab),dm,(sb-sa-ta*sind(td))/(1-cosd(td)),cm,sa+dm,tb,dm*sind(td)+ta*cosd(td),rd,SQRT(dm^2+ta^2),pole,stress_Mohr(sa,ta,aa,cm),sp,INDEX(pole,1),tp,INDEX(pole,2),s1_,cm+rd,s3_,cm-rd,ap,wrap(atan2d(-tp,cm-sp)+90),tol,0.000000001*rd,a1_,IF(ABS(s1_-sp)+ABS(tp)<=tol,ap,wrap(atan2d(-tp,s1_-sp))),a3_,IF(ABS(s3_-sp)+ABS(tp)<=tol,ap,wrap(atan2d(-tp,s3_-sp))),header,{"","Normal stress","Shear stress","Surface orientation (deg)"},VSTACK(HSTACK("Center =",cm,"",""),HSTACK("Radius =",rd,"",""),header,HSTACK("Stress b",sb,tb,wrap(ab)),HSTACK("Pole",sp,tp,ap),HSTACK("Major principal stress",s1_,0,a1_),HSTACK("Minor principal stress",s3_,0,a3_))));
 
 /** Plotting points {sigma, tau} of a Mohr circle (header + points): full circle, or the upper half if upper_half is TRUE. */
-stress_Mohrcircle = LAMBDA(circle_center,circle_radius,[number_of_points],[upper_half],LET(cm,circle_center,rd,circle_radius,n,IF(ISOMITTED(number_of_points),20,number_of_points),span,IF(ISOMITTED(upper_half),360,IF(upper_half,180,360)),t,SEQUENCE(n+1,1,0)*span/n,VSTACK({"sig","tau"},HSTACK(cm+rd*cosd(t),rd*sind(t)))));
+stress_Mohr_circle = LAMBDA(circle_center,circle_radius,[number_of_points],[upper_half],LET(cm,circle_center,rd,circle_radius,n,IF(ISOMITTED(number_of_points),20,number_of_points),span,IF(ISOMITTED(upper_half),360,IF(upper_half,180,360)),t,SEQUENCE(n+1,1,0)*span/n,VSTACK({"sig","tau"},HSTACK(cm+rd*cosd(t),rd*sind(t)))));
 
 /** Weights of the readings of a curve: half the scaled length of the curve to the two neighbors of each reading. */
 spacing_weights = LAMBDA(x,y,LET(xx,TOCOL(x),yy,TOCOL(y),seg,SQRT(((DROP(xx,1)-DROP(xx,-1))/MAX(ABS(xx)))^2+((DROP(yy,1)-DROP(yy,-1))/MAX(ABS(yy)))^2),(VSTACK(0,seg)+VSTACK(seg,0))/2));
