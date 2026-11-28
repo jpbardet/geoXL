@@ -296,16 +296,11 @@ pt: Ray origin {x, y}
 t: Ray angle (radians)
 returns: Sorted distances to the boundary.
 
-[polygon_centroidArea]
-polygon: Vertices (two columns x, y); the first vertex may be repeated at the end
-returns: 2 × 3 table {"Centroid =", xc, yc; "Area =", A, ""}.
-
-[polygon_weightMoment]
-XY: Block vertices (two columns x, y)
-g: Unit weight (kN/m³)
-Pt: Point {x, y} about which the moment is taken
+[polygon_weight_moment]
+polygon: Block vertices (two columns x, y)
+unit_weight: Unit weight γ (kN/m³)
+point: Point {x, y} about which the moment is taken
 returns: Row {W, M} per unit thickness.
-
 [pressure_forceMoment]
 d: Column of depths (m)
 p: Column of pressures (kPa)
@@ -622,21 +617,12 @@ B: Footing width (m)
 D: Footing depth (m)
 returns: Plotting lines of the 16 Ménard sub-layers of thickness B/2.
 
-[stepProfile]
-x: Column of depths
-y: Column of values
-returns: Two columns for a step plot.
-
-[SPT_stepProfile]
-x: Column of depths
-y: Column of N values
-returns: Two columns for a step plot (plotting tool, not an SPT correction).
-
-[PMT_staircase]
-x: Column of depths
-y: Column of pressuremeter values
-returns: Two columns for a step plot.
-
+[step_profile]
+x_values: Column of x values (depths, sieve sizes, class limits), in increasing order
+y_values: Column of the values, one per x
+step_position: Optional, 0 to 1: where the value changes between two consecutive x, at (1 - step_position)·x_i + step_position·x_(i+1). 0.5 (default) = halfway; 1 = at the next x; 0 = at the previous x
+returns: Two columns {x, y}, 2n rows, ready for a scatter chart with straight lines.
+notes: 0.5 suits profiles of measured values (SPT N, PMT pl), each centred on its depth; 1 suits sieve sizes or histogram classes, each value holding from its x to the next. Replaces stepProfile, SPT_stepProfile, PMT_staircase (step_position 0.5) and Step_table (step_position 1).
 [polygon_area_centroid]
 polygon: Vertices (two columns x, y); the first vertex may be repeated at the end
 returns: 2 × 3 table {"Centroid =", xc, yc; "Area =", A, ""}.
@@ -742,12 +728,6 @@ notes: Uses the same slice boundaries as slope_slices, so the chart shows exactl
 [SPT_depthCorrection]
 s: Effective vertical stress σ'v (kPa)
 returns: Overburden correction CN, at most 2.
-
-[Step_table]
-x: Column of x values
-y: Column of y values
-returns: Staircase table for a step plot.
-notes: The first row uses the first y value (the LAMBDA uses INDEX(y, 0)).
 
 [pile_capacity_alpha]
 strength_table: Two-column table {depth (m), Su (kPa)}
@@ -1571,7 +1551,7 @@ mass_dry: Dry mass of the specimen (g)
 dial_initial: Initial dial reading (cm)
 dial_final: Final dial reading (cm)
 final_saturation: Final degree of saturation, default 1
-gravity: Gravity (m/s²), default 9.81
+gravity_acceleration: Acceleration of gravity (m/s²), optional, default gravity() = 9.81
 returns: Column {w0; γd0; e0; Sr0; Gs; wf; γdf; ef}.
 
 [curve_stiffness]
@@ -1606,7 +1586,7 @@ returns: Column {result; change of the result due to the error of each measureme
 mass_soil: Mass of the soil removed from the hole (g)
 hole_volume: Volume of the hole (cm³)
 water_content: Water content (fraction)
-gravity: Gravity (m/s²), default 9.81
+gravity_acceleration: Acceleration of gravity (m/s²), optional, default gravity() = 9.81
 returns: Column {γ; γd} (kN/m³).
 
 [filter_by_row]
@@ -1735,7 +1715,7 @@ dry_mass: Dry mass of the specimen (g)
 height: Height of the specimen (cm)
 diameter: Diameter of the specimen (cm)
 specific_gravity: Specific gravity of solids
-gravity: Gravity (m/s²), default 9.81
+gravity_acceleration: Acceleration of gravity (m/s²), optional, default gravity() = 9.81
 returns: Column {γd (kN/m³); e}.
 
 [permeability_viscosity_ratio]
@@ -1754,7 +1734,7 @@ jar_after: Mass of the jar after filling the hole (g)
 cone_before: Masses of the jar before filling the cone alone, one per trial (g)
 cone_after: Masses of the jar after filling the cone alone (g)
 gamma_sand: Unit weight of the sand (kN/m³)
-gravity: Gravity (m/s²), default 9.81
+gravity_acceleration: Acceleration of gravity (m/s²), optional, default gravity() = 9.81
 returns: Volume of the hole (cm³).
 
 [sand_unit_weight]
@@ -1762,7 +1742,7 @@ mass_mold_sand: Mass of the mold filled with sand (g)
 mass_mold: Mass of the empty mold (g)
 mold_diameter: Diameter of the mold (cm)
 mold_height: Height of the mold (cm)
-gravity: Gravity (m/s²), default 9.81
+gravity_acceleration: Acceleration of gravity (m/s²), optional, default gravity() = 9.81
 returns: Unit weight of the sand (kN/m³).
 
 [saturation_line]
@@ -2283,7 +2263,8 @@ out: Optional 1 wall only, 2 soil block only
 returns: Table {label, x, y}, one block per item, for an XY scatter chart.
 
 [unit_weight_water]
-returns: 9.81 (kN/m3), the default unit weight of water of every geoXL function.
+units: Optional: omitted or "m" gives 9.81 kN/m³ (= 1 Mg/m³ × gravity()); "ft" gives 62.4 lb/ft³
+returns: The default unit weight of water of every geoXL function.
 notes: Change it here to change the default everywhere; functions with a water_unit_weight argument still accept another value.
 
 [integrate_trapezoid]
@@ -2325,3 +2306,8 @@ start: Starting values {x1; x2}
 iterations: Number of Newton iterations
 returns: Column {x1; x2} after the iterations.
 notes: Derivatives by forward differences with step 1e-6 x2. Used by sheetpile_cantilever_design (40 iterations) and sheetpile_cantilever_profile_design (25 iterations) for the rotation and toe depths.
+
+[gravity]
+units: Optional: omitted or "m" gives m/s²; "cm" gives cm/s²; "ft" gives ft/s²
+returns: Acceleration of gravity g: 9.81 m/s², 981 cm/s² or 32.2 ft/s².
+notes: The one value of g used by the library: the unit weights of the lab functions, unit_weight_water, the Kozeny–Carman permeability and the Stokes law of the hydrometer analysis (in cm/s²). Any other units give #N/A.

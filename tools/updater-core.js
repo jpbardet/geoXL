@@ -252,7 +252,12 @@ const RENAMED_FUNCTIONS={stress_forcemoment:'stress_force_moment',stress_mohrcir
   pmt_shaftfriction:'pile_shaft_PMT',pile_capacity_cpt_schmertman:'pile_capacity_CPT_Schmertmann',
   lateralpile_capacity:'lateral_pile_capacity',lateralpile_reaction:'lateral_pile_reaction',
   lateralpile_profile:'lateral_pile_profile',lateralpile_soil_resistance:'lateral_pile_soil_resistance',
-  pile_sidefriction_alpha:'pile_shaft_alpha_factor',pile_sidefriction_lambda:'pile_shaft_lambda_factor'};
+  pile_sidefriction_alpha:'pile_shaft_alpha_factor',pile_sidefriction_lambda:'pile_shaft_lambda_factor',
+  stepprofile:'step_profile',spt_stepprofile:'step_profile',pmt_staircase:'step_profile',step_table:'step_profile',
+  polygon_centroidarea:'polygon_area_centroid',polygon_weightmoment:'polygon_weight_moment'};
+// Calls to an old name that need an extra argument once renamed: old name -> {argument count: text appended}.
+// Step_table(x, y) becomes step_profile(x, y, 1) (steps at the next x).
+const APPEND_ARGUMENTS={step_table:{2:'1'}};
 const BY_ARGUMENTS={'spt_bearing':{4:'SPT_bearing_direct'},'pmt_settlement':{8:'PMT_settlement_basic'}};
 // Rename only aliases that map unambiguously to a name in the selected library.
 function dottedAliases(lib,existing=[]) {
@@ -303,6 +308,7 @@ function dottedAliases(lib,existing=[]) {
       for(const prefix of ['','geoexcel.','geoxl.'])aliases.set(prefix+spelling,lib.defs.get(target.toLowerCase()).name);
   }
   aliases.libNames=new Map(lib.all.map(d=>[d.name.toLowerCase(),d.name]));
+  aliases.appendRules=Object.fromEntries(Object.entries(APPEND_ARGUMENTS).filter(([old])=>lib.defs.has((RENAMED_FUNCTIONS[old]||'').toLowerCase())));
   aliases.argumentRules={};
   for(const [name,rule] of Object.entries(BY_ARGUMENTS)) {
     if(!lib.defs.has(name))continue;
@@ -343,7 +349,7 @@ function formulaTokens(s) {
   return tokens;
 }
 function migrateFormula(s,aliases) {
-  const t=formulaTokens(s),scopes=[],stack=[],issues=[],changes=[],argumentRenames=[],moved=[],prefixedCalls=[];
+  const t=formulaTokens(s),scopes=[],stack=[],issues=[],changes=[],argumentRenames=[],moved=[],prefixedCalls=[],appends=[];
   const normalized=v=>v.replace(/^_xlfn\./i,'').replace(/^_xlpm\./i,'').toLowerCase();
   for(let i=0;i<t.length;i++) {
     if(t[i].v==='(')stack.push({start:i,name:i?normalized(t[i-1].v):'',splits:[i+1],braces:0});
@@ -353,6 +359,11 @@ function migrateFormula(s,aliases) {
     else if(t[i].v===')') {
       const frame=stack.pop();if(!frame)fail('Unmatched formula parenthesis.');
       const rule=(aliases.argumentRules||{})[frame.name.replace(/\./g,'_')];
+      const append=(aliases.appendRules||{})[frame.name.replace(/^(?:geoexcel|geoxl)[._]/,'').replace(/\./g,'_')];
+      if(append&&frame.start>0&&t[frame.start-1].kind==='name'&&t[frame.start-2]?.v!=='!') {
+        const count=i===frame.start+1?0:frame.splits.length;
+        if(append[count]!==undefined)appends.push({index:frame.start-1,at:t[i].start,text:','+append[count]});
+      }
       if(rule&&frame.start>0&&t[frame.start-1].kind==='name'&&t[frame.start-2]?.v!=='!') {
         const count=i===frame.start+1?0:frame.splits.length,target=rule[count];
         if(target&&target.toLowerCase()!==frame.name)argumentRenames.push({index:frame.start-1,target});
@@ -396,6 +407,11 @@ function migrateFormula(s,aliases) {
     if(scopes.some(scope=>scope.start<r.index&&r.index<scope.end&&scope.names.has(normalized(token.v))))continue;
     const k=changes.findIndex(c=>c.start===token.start);if(k>=0)changes.splice(k,1);   // the argument rule wins over a plain rename
     changes.push({start:token.start,end:token.end,target:r.target});moved.push(token.v+' → '+r.target);
+  }
+  for(const a of appends) {
+    const token=t[a.index];
+    if(scopes.some(scope=>scope.start<a.index&&a.index<scope.end&&scope.names.has(normalized(token.v))))continue;
+    changes.push({start:a.at,end:a.at,target:a.text});
   }
   changes.sort((a,b)=>a.start-b.start);
   let result=s;for(const c of changes.slice().reverse())result=result.slice(0,c.start)+c.target+result.slice(c.end);

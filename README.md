@@ -14,7 +14,7 @@ The textbook explains the teaching workbooks.
 
 The updater reads `docs/library/current.json` and verifies the version and
 SHA256 of its published library snapshot. It does not fetch the development
-Gist. Current published version: 0.49 (2026-11-28); earlier snapshots are kept under `docs/library/releases/`, and a frozen copy of each release page under `docs/releases/`. Native Excel
+Gist. Current published version: 0.50 (2026-11-28); earlier snapshots are kept under `docs/library/releases/`, and a frozen copy of each release page under `docs/releases/`. Native Excel
 numerical and iterative-tool release validation remains pending.
 
 Development tools, candidate testing and future release approval are maintained
@@ -36,6 +36,8 @@ Version 0.23 removes `bearing_inclinationFactors`; `bearing_capacity_inclined(..
 Version 0.24 adds nine mse_ functions for mechanically stabilized earth walls: earth pressure coefficient Kr (Rankine, AASHTO/FHWA simplified, coherent gravity), active zone (Rankine or bilinear), pullout factor F*, internal and external stability tables for ASD or LRFD, chart data, and a result reader. No existing function changed.
 
 Version 0.25 adds 13 soil-laboratory functions and the separate laboratory page geolabXL 0.1. No existing function changed.
+
+Version 0.50 adds gravity([units]), the one value of g used by the library (9.81 m/s², "cm" 981 cm/s², "ft" 32.2 ft/s²); unit_weight_water takes the same optional units ("ft" gives 62.4 lb/ft³). step_profile(x_values, y_values, [step_position]) replaces stepProfile, SPT_stepProfile, PMT_staircase (step_position 0.5, the default) and Step_table (step_position 1, without its stray first row); the updater rewrites the old calls, adding the 1 to Step_table calls. polygon_centroidArea is retired in favour of polygon_area_centroid, and polygon_weightMoment becomes polygon_weight_moment. In the function reference, the laboratory functions are listed under Soil laboratory tests. geolabXL 0.24 is rebuilt from it.
 
 Version 0.49 tidies the pile functions: PMT_shaftFriction becomes pile_shaft_PMT; the α and λ coefficients pile_sidefriction_alpha and pile_sidefriction_lambda become pile_shaft_alpha_factor and pile_shaft_lambda_factor (pile_shaft_alpha and pile_shaft_lambda remain the shaft capacities); the lateral pile functions become lateral_pile_capacity, lateral_pile_reaction, lateral_pile_profile and lateral_pile_soil_resistance; pile_capacity_CPT_Schmertman is spelled pile_capacity_CPT_Schmertmann. The updater rewrites workbook formulas that call the old names. pile_tip_Vesic, pile_tip_Vesic_factor and pile_tip_Meyerhof_factor take a capital. The axial pile functions take explicit argument names (perimeter, tip_area, pile_length, atmospheric_pressure, ...); results are unchanged. water_pressure is listed under Geostatic stresses. geolabXL 0.23 is rebuilt from it.
 

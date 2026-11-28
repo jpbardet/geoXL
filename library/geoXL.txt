@@ -1,4 +1,4 @@
-// GeoEXCEL version 0.49 — complete consolidated named-LAMBDA library (documented)
+// GeoEXCEL version 0.50 — complete consolidated named-LAMBDA library (documented)
 // Module name: GeoEXCEL
 // Paste this entire file into the GeoEXCEL module in Excel Labs.
 // Local names use underscores. Worksheet example: =GeoEXCEL.water_pressure(3, 2)
@@ -164,9 +164,20 @@
 //                    pile_shaft_lambda remain the shaft capacities). Explicit argument names for the 14 axial pile
 //                    functions (perimeter, tip_area, pile_length, atmospheric_pressure, cohesion, friction_angle,
 //                    pile_type, cpt_table, ...). Same results.
+// 0.50 (2026-11-28): New gravity([units]): 9.81 m/s², "cm" 981 cm/s², "ft" 32.2 ft/s². It replaces the values typed
+//                    in unit_weight_water (which takes the same optional units: "ft" gives 62.4 lb/ft³), the five lab
+//                    functions with an optional gravity (argument renamed gravity_acceleration so that it does not hide
+//                    the function; same position), permeability_kozeny_carman and the Stokes law of hydrometer_grainSize
+//                    and hydrometer_analysis (981 cm/s²). Same values, same results.
+//                    step_profile(x_values, y_values, [step_position]) replaces stepProfile (step_position 0.5,
+//                    default, same results), its aliases SPT_stepProfile and PMT_staircase, and Step_table
+//                    (step_position 1; the updater rewrites Step_table(x, y) as step_profile(x, y, 1)); the stray first
+//                    row of Step_table (INDEX(y, 0)) is gone, the table keeps 2n rows. polygon_centroidArea (alias)
+//                    -> polygon_area_centroid; polygon_weightMoment -> polygon_weight_moment(polygon, unit_weight,
+//                    point).
 
 /** Library version and release date, as text. Use =GeoEXCEL.version() to check which version is installed. */
-version = LAMBDA("GeoEXCEL 0.49 (2026-11-28)");
+version = LAMBDA("GeoEXCEL 0.50 (2026-11-28)");
 
 /** Angle in degrees of the point (x, y), like ATAN2 but with y first. */
 atan2d = LAMBDA(y,x,DEGREES(ATAN2(x,y)));
@@ -629,13 +640,11 @@ phi_fit = LAMBDA(gamma_D,gamma_L,ratio_DL,FS_asd,(gamma_D*ratio_DL+gamma_L)/(FS_
 /** Ultimate bearing pressure from pressuremeter limit pressures, method "menard" or "eurocode" (labelled table {qu; ple; k}). */
 PMT_bearing = LAMBDA(depths, limit_pressures, footing_width, footing_depth, footing_length, soil, unit_weight, method, LET(z, depths, pl, limit_pressures, B, footing_width, D, footing_depth, L, footing_length, g, unit_weight, pleDe, PMT_bearing_limitPressure(z, pl, B, D), ple, INDEX(pleDe, 1), De, INDEX(pleDe, 2), k, IF(LOWER(method)="menard", PMT_bearing_Menard_k(De/(B/2), B/L, soil), PMT_bearing_eurocode_k(B, L, De, ple, soil)), qu, k*ple+De*g, label, {"Ultimate pressure =";"Pressure limit ple=";"Factor k ="}, HSTACK(label, VSTACK(qu, ple, k)) ));
 
-/** Alias of polygon_area_centroid: centroid and area of a polygon. */
-polygon_centroidArea = LAMBDA(polygon, polygon_area_centroid(polygon));
-
-/** Weight and moment {W, M} of a polygonal block about point Pt. Inputs: XY vertices, g unit weight, Pt {x, y}. Per unit thickness. */
-polygon_weightMoment = LAMBDA(XY, g, Pt,
+/** Weight and moment {W, M} of a polygonal block about a point. Inputs: polygon vertices (two columns x, y), unit_weight γ, point {x, y}. Per unit thickness. */
+polygon_weight_moment = LAMBDA(polygon, unit_weight, point,
     LET(
-        CA, polygon_centroidArea(XY),
+        XY, polygon, g, unit_weight, Pt, point,
+        CA, polygon_area_centroid(XY),
         A, INDEX(CA, 2, 2),
         Xc, INDEX(CA, 1, 2),
         W, g*A,
@@ -827,8 +836,11 @@ total_stress_profile = LAMBDA(depth,unit_weight,[surcharge],LET(q,IF(ISOMITTED(s
 /** Results table of a triaxial test {axial strain %; second column; q; t = q/2; s'; t/s'} trimmed to the data, from q and s' - t. */
 triaxial_table = LAMBDA(strain_a, second_column, q_dev, s_minus_t, ref, LET(t_dev, q_dev/2, s_eff, s_minus_t+t_dev, trim_rows(HSTACK(strain_a, second_column, q_dev, t_dev, s_eff, t_dev/s_eff), ref)));
 
-/** Unit weight of water used by default throughout the library: 9.81 kN/m3. */
-unit_weight_water = LAMBDA(9.81);
+/** Unit weight of water used by default throughout the library, γw = ρw·g with ρw = 1 Mg/m³: 9.81 kN/m³; units "ft" gives 62.4 lb/ft³. */
+unit_weight_water = LAMBDA([units], LET(u, IF(ISOMITTED(units), "m", LOWER(units)), SWITCH(u, "m", 1*gravity(), "ft", 62.4, NA())));
+
+/** Acceleration of gravity g: 9.81 m/s² (default), units "cm" gives 981 cm/s², "ft" gives 32.2 ft/s². */
+gravity = LAMBDA([units], LET(u, IF(ISOMITTED(units), "m", LOWER(units)), SWITCH(u, "m", 9.81, "cm", 981, "ft", 32.2, NA())));
 
 /** Chart data {label, x, y} for a retaining wall: wall, soil block, base pressure, lateral and water pressures, resultant, thrust and failure wedge. */
 wall_plot_data = LAMBDA(dims,[qmax],[qmin],[e],[Rxy],[Pa],[Pa_xy],[wedge],[backslope],[zlat],[plat],[uw],[out],LET(dv,TOCOL(dims),B,INDEX(dv,1),H,INDEX(dv,2),tf,INDEX(dv,3),ttop,INDEX(dv,4),toe,INDEX(dv,5),isG,ROWS(dv)>=6,bt,IF(isG,INDEX(dv,6),90),xt,IF(isG,B-H*TAN(RADIANS(bt-90))-ttop,toe),xb,toe+ttop,sl,IF(ISOMITTED(backslope),0,backslope),qa,IF(ISOMITTED(qmax),0,qmax),qb,IF(ISOMITTED(qmin),0,qmin),ee,IF(ISOMITTED(e),0,e),o,IF(ISOMITTED(out),0,out),px,IF(isG,VSTACK(0,B,xt+ttop,xt,toe,0),VSTACK(0,B,B,xb,xb,toe,toe,0)),py,IF(isG,VSTACK(0,0,H,H,tf,tf),VSTACK(0,0,tf,tf,H,H,tf,tf)),ytop,H+(B-xb)*TAN(RADIANS(sl)),sx,VSTACK(xb,B,B,xb),sy,VSTACK(tf,tf,ytop,H),cxy,LAMBDA(qx,qy,LET(nqx,VSTACK(DROP(qx,1),TAKE(qx,1)),nqy,VSTACK(DROP(qy,1),TAKE(qy,1)),kk,qx*nqy-nqx*qy,aa,SUM(kk)/2,HSTACK(SUM((qx+nqx)*kk)/(6*aa),SUM((qy+nqy)*kk)/(6*aa)))),blk,LAMBDA(lab,xx,yy,HSTACK(IF(SEQUENCE(ROWS(xx))=1,lab,""),xx,yy)),sep,{"","",""},wc,cxy(px,py),sc,cxy(sx,sy),wall,blk("Wall",VSTACK(px,TAKE(px,1)),VSTACK(py,TAKE(py,1))),cen,blk("Wall centroid",INDEX(wc,1,1),INDEX(wc,1,2)),soil,VSTACK(blk("Soil block",VSTACK(sx,TAKE(sx,1)),VSTACK(sy,TAKE(sy,1))),sep,blk("Soil block centroid",INDEX(sc,1,1),INDEX(sc,1,2))),qmx,MAX(ABS(qa),ABS(qb)),hasR,NOT(ISOMITTED(Rxy)),rv,IF(hasR,TOROW(Rxy),{0,0}),rfx,INDEX(rv,1,1),rfy,INDEX(rv,1,2),hasA,NOT(ISOMITTED(Pa)),av,IF(hasA,TOROW(Pa),{0,0}),afx,INDEX(av,1,1),afy,INDEX(av,1,2),ap,IF(ISOMITTED(Pa_xy),{0,0},TOROW(Pa_xy)),ax,INDEX(ap,1,1),ay,INDEX(ap,1,2),fmag,MAX(SQRT(rfx^2+rfy^2),SQRT(afx^2+afy^2)),fs,IF(fmag>0,H/2/fmag,IF(qmx>0,H/3/qmx,1)),pres,blk("Base pressure",VSTACK(0,B,B,0,0),VSTACK(0,0,-fs*qb,-fs*qa,0)),hasZ,NOT(ISOMITTED(zlat)),zz,IF(hasZ,TOCOL(zlat),{0}),nz,ROWS(zz),lsig,IF(ISOMITTED(plat),0*zz,TOCOL(plat)),wv,IF(ISOMITTED(uw),0*zz,TOCOL(uw)),ztop,ytop-INDEX(zz,1),zbot,ytop-INDEX(zz,nz),lat,blk("Lateral earth pressure",VSTACK(B,B+fs*lsig,B,B),VSTACK(ztop,ytop-zz,zbot,ztop)),wat,blk("Water pressure",VSTACK(B,B+fs*wv,B,B),VSTACK(ztop,ytop-zz,zbot,ztop)),rblk,blk("Resultant",VSTACK(B/2-ee-fs*rfx,B/2-ee),VSTACK(-fs*rfy,0)),ablk,blk("Active thrust",VSTACK(ax-fs*afx,ax),VSTACK(ay-fs*afy,ay)),hasP,NOT(ISOMITTED(wedge)),gv,IF(hasP,TOCOL(wedge),{0;0}),nw,ROWS(gv),wl,IF(nw>=4,INDEX(gv,2),0),ww,INDEX(gv,IF(nw>=4,3,1)),wq,IF(nw>=4,INDEX(gv,4),IF(nw>=2,INDEX(gv,2),0)),xtc,xt+ttop,tx,xtc+wl*COS(RADIANS(sl)),ty,H+wl*SIN(RADIANS(sl)),wblk,blk("Failure wedge",VSTACK(B,xtc,tx,B),VSTACK(0,H,ty,0)),pblk,VSTACK(blk("Polygon: wedge weight W",{0;0},VSTACK(0,-ww)),sep,blk("Polygon: surcharge Q",{0;0},VSTACK(-ww,-ww-wq)),sep,blk("Polygon: reaction R",VSTACK(0,afx),VSTACK(-ww-wq,afy)),sep,blk("Polygon: active thrust Pa",VSTACK(afx,0),VSTACK(afy,0))),acen,VSTACK(wall,sep,cen),asoil,IF(isG,acen,VSTACK(acen,sep,soil)),apres,IF(qmx>0,VSTACK(asoil,sep,pres),asoil),alat,IF(hasZ,VSTACK(apres,sep,lat),apres),awat,IF(AND(hasZ,NOT(ISOMITTED(uw))),VSTACK(alat,sep,wat),alat),ares,IF(hasR,VSTACK(awat,sep,rblk),awat),aact,IF(hasA,VSTACK(ares,sep,ablk),ares),apoly,IF(hasP,VSTACK(aact,sep,pblk),aact),awedge,IF(AND(isG,nw>=4),VSTACK(apoly,sep,wblk),apoly),res,IF((awedge="")*(SEQUENCE(1,3)>1),NA(),awedge),SWITCH(o,1,HSTACK(px,py),2,HSTACK(sx,sy),res)));
@@ -1318,22 +1330,16 @@ PMT_layers = LAMBDA(B, D,
         HSTACK(xr, yr)
     ));
 
-/** Step-profile plotting coordinates from depth/value columns. Inputs: x depths, y values. */
-stepProfile = LAMBDA(x, y,
+/** Step-plot coordinates from x_values and y_values: each y holds over its own interval, and between two consecutive x the value changes at (1 - step_position)·x_i + step_position·x_(i+1). step_position: 0.5 (default) = halfway between the x values (profiles of measured values: SPT, PMT); 1 = at the next x (each y holds from its x to the next one: sieve sizes, histogram classes); 0 = at the previous x. Returns 2n rows {x, y}. */
+step_profile = LAMBDA(x_values, y_values, [step_position],
     LET(
-        xs, VSTACK(INDEX(x, 1), DROP(x, -1)),
-        xa, (x + xs)/2,
-        xd, TOCOL(HSTACK(xa, xa)),
-        xt, VSTACK(DROP(xd, 1), INDEX(x, ROWS(x))),
-        yd, TOCOL(HSTACK(y, y)),
-        HSTACK(xt, yd)
+        x, x_values, y, y_values,
+        p, IF(ISOMITTED(step_position), 0.5, step_position),
+        n, ROWS(x),
+        inner, IF(n = 1, x, (1-p)*DROP(x, -1)+p*DROP(x, 1)),
+        bounds, IF(n = 1, VSTACK(x, x), VSTACK(INDEX(x, 1), inner, INDEX(x, n))),
+        HSTACK(TOCOL(HSTACK(DROP(bounds, -1), DROP(bounds, 1))), TOCOL(HSTACK(y, y)))
     ));
-
-/** Alias of stepProfile for SPT profiles. */
-SPT_stepProfile = LAMBDA(x, y, stepProfile(x, y));
-
-/** Alias of stepProfile for pressuremeter profiles. */
-PMT_staircase   = LAMBDA(x, y, stepProfile(x, y));
 
 /** Centroid and area of a polygon: {"Centroid =", xc, yc; "Area =", A, ""}. Input: vertices in two columns (first vertex may be repeated). */
 polygon_area_centroid = LAMBDA(polygon,
@@ -1550,15 +1556,6 @@ slope_slices_plot = LAMBDA(pline, center, radius, n,
 
 /** Alias of SPT_correction_depth: overburden correction CN, capped at 2. */
 SPT_depthCorrection = LAMBDA(s, SPT_correction_depth(s));
-
-/** Staircase table: each x repeated twice with y shifted one row, for step plots. Inputs: x, y columns. */
-Step_table = LAMBDA(x, y,
-    LET(
-        n, ROWS(x),
-        x_extended, INDEX(x, INT((SEQUENCE(2*n, 1, 1, 1)+1)/2)),
-        y_extended, INDEX(y, INT((SEQUENCE(2*n, 1, 0, 1)+1)/2)),
-        HSTACK(x_extended, y_extended)
-    ));
 
 // Sources: Axial_Piles_2024.xlsx, Bearing_CPT_2024.xlsx, Bearing_PMT_2024.xlsx, Bearing_SPT_2024.xlsx, CPT_settlement_2024.xlsx, PMT_settlement_2025.xlsx, Sieve_Examples_2024.xlsx
 
@@ -2159,7 +2156,7 @@ hydrometer_grainSize = LAMBDA(T, Hr, Gs, time,
     LET(
         mu_w,  water_viscosity(T),
         rho_w, water_density(T),
-        SQRT(30*mu_w*Hr/(Gs-1)/981/rho_w/time)
+        SQRT(30*mu_w*Hr/(Gs-1)/gravity("cm")/rho_w/time)
     )
 );
 
@@ -2175,7 +2172,7 @@ hydrometer_analysis = LAMBDA(time, Hydrometer_reading, temperature, W, Gs, diame
         rho_w,        water_density(temperature),
         area,         diameter_cylinder^2*PI()/4,
         distanceFall, slope*Hydrometer_reading+intercept-volume_bulb/(2*area),
-        grainSize,    SQRT(30*mu_w*distanceFall/(Gs-1)/981/rho_w/time),
+        grainSize,    SQRT(30*mu_w*distanceFall/(Gs-1)/gravity("cm")/rho_w/time),
         percentFiner, 100/W*(Hydrometer_reading+hydrometer_correction(temperature))*0.6226*Gs/(Gs-1),
         HSTACK(distanceFall,grainSize,percentFiner)
     )
@@ -2273,7 +2270,7 @@ consolidation_step = LAMBDA(load_number,reading_load_numbers,reading_times,dial_
 consolidation_steps = LAMBDA(method,load_numbers,reading_load_numbers,reading_times,dial_readings,initial_height,initial_dial,DROP(REDUCE("",load_numbers,LAMBDA(acc,L,LET(rd,consolidation_step(L,reading_load_numbers,reading_times,dial_readings),t,CHOOSECOLS(rd,1),d,CHOOSECOLS(rd,2),res,method(t,d,1),d_0,INDEX(res,2),d_100,INDEX(res,3),h_s,initial_height-(initial_dial-INDEX(FILTER(dial_readings,reading_load_numbers=L),1)),H_dr,(h_s+(d_0+d_100)/2)/2,VSTACK(acc,HSTACK(INDEX(res,1)*H_dr^2,d_0,d_100,TOROW(consolidation_ratios(d_0,d_100,TAKE(d,-1)))))))),1));
 
 /** State of the consolidation specimen: {w0; gamma_d0; e0; Sr0; Gs; wf; gamma_df; ef}; Gs from the final state with Sr_final (1 by default). */
-consolidation_weight_volume = LAMBDA(height_initial,diameter,mass_initial,mass_final,mass_dry,dial_initial,dial_final,[final_saturation],[gravity],LET(Sr_end,IF(ISOMITTED(final_saturation),1,final_saturation),gravity_used,IF(ISOMITTED(gravity),9.81,gravity),area,PI()*diameter^2/4,height_final,height_initial-(dial_initial-dial_final),w_initial,water_content(0,mass_initial,mass_dry),w_final,water_content(0,mass_final,mass_dry),rho_d_final,mass_dry/(area*height_final),Gs,rho_d_final/(1-w_final*rho_d_final/Sr_end),s_i,soil_weight_volume(mass_initial,area*height_initial,Gs,w_initial,gravity_used),s_f,soil_weight_volume(mass_final,area*height_final,Gs,w_final,gravity_used),VSTACK(w_initial,INDEX(s_i,2),INDEX(s_i,3),INDEX(s_i,4),Gs,w_final,INDEX(s_f,2),INDEX(s_f,3))));
+consolidation_weight_volume = LAMBDA(height_initial,diameter,mass_initial,mass_final,mass_dry,dial_initial,dial_final,[final_saturation],[gravity_acceleration],LET(Sr_end,IF(ISOMITTED(final_saturation),1,final_saturation),gravity_used,IF(ISOMITTED(gravity_acceleration),gravity(),gravity_acceleration),area,PI()*diameter^2/4,height_final,height_initial-(dial_initial-dial_final),w_initial,water_content(0,mass_initial,mass_dry),w_final,water_content(0,mass_final,mass_dry),rho_d_final,mass_dry/(area*height_final),Gs,rho_d_final/(1-w_final*rho_d_final/Sr_end),s_i,soil_weight_volume(mass_initial,area*height_initial,Gs,w_initial,gravity_used),s_f,soil_weight_volume(mass_final,area*height_final,Gs,w_final,gravity_used),VSTACK(w_initial,INDEX(s_i,2),INDEX(s_i,3),INDEX(s_i,4),Gs,w_final,INDEX(s_f,2),INDEX(s_f,3))));
 
 /** Corrected area (cm2) for a lateral displacement (mm). size: side or diameter (cm); area: initial area (cm2). The shape is found from area/size^2 (1 square, pi/4 circle); #N/A if neither. */
 direct_shear_area = LAMBDA(lateral_displacement,box_size,box_shape,LET(q,box_shape/box_size^2,circ,ABS(q/(PI()/4)-1)<0.02,sq,ABS(q-1)<0.02,d,lateral_displacement/10,IF(circ,box_size^2/2*(ACOS(d/box_size)-d/box_size*SIN(ACOS(d/box_size))),IF(sq,box_size*(box_size-d),NA()))));
@@ -2285,7 +2282,7 @@ direct_shear_results = LAMBDA(lateral_displacement,vertical_displacement,shear_f
 error_propagation = LAMBDA(model,values,errors,LET(n,ROWS(values),base,TRANSPOSE(model(values)),one,MAKEARRAY(n,COLUMNS(base),LAMBDA(i,j,INDEX(model(values+errors*(SEQUENCE(n)=i)),j))),all,TRANSPOSE(model(values+errors)),VSTACK(base,one-base,all-base)));
 
 /** Bulk and dry unit weight in the field: {gamma; gamma_d} = {g·mass/V; gamma/(1 + moisture)}. mass of the soil (g), V volume of the hole (cm3), moisture water content (fraction), optional g (default 9.81 m/s2); results in kN/m3. */
-field_unit_weight = LAMBDA(mass_soil,hole_volume,water_content,[gravity],LET(gr,IF(ISOMITTED(gravity),9.81,gravity),gm,gr*mass_soil/hole_volume,VSTACK(gm,gm/(1+water_content))));
+field_unit_weight = LAMBDA(mass_soil,hole_volume,water_content,[gravity_acceleration],LET(gr,IF(ISOMITTED(gravity_acceleration),gravity(),gravity_acceleration),gm,gr*mass_soil/hole_volume,VSTACK(gm,gm/(1+water_content))));
 
 /** Row of table where key_column first equals each key (the last such row when last is TRUE): one row per key. */
 filter_by_row = LAMBDA(table,key_column,keys,[last],LET(mode,IF(ISOMITTED(last),1,IF(last,-1,1)),CHOOSEROWS(table,XMATCH(keys,key_column,0,mode))));
@@ -2344,12 +2341,12 @@ permeability_kozeny_carman = LAMBDA(sieve_opening,percent_finer,angularity,void_
         surface, 6/SQRT(DROP(d, -1)*DROP(d, 1)),
         sum_fs,  SUM(frac*TAKE(TOCOL(angularity), ROWS(d)-1)*surface^2),
         eta,     water_viscosity(IF(ISOMITTED(temperature), 20, temperature)),
-        9.81/(5*eta*sum_fs)*void_ratio^3/(1+void_ratio)
+        gravity()/(5*eta*sum_fs)*void_ratio^3/(1+void_ratio)
     )
 );
 
 /** Dry unit weight and void ratio of a cylindrical specimen: {gamma_d; e} = {g·dry_mass/(pi·diameter²·height/4); Gs·g/gamma_d - 1}. dry_mass in g, height and diameter in cm, optional g (default 9.81 m/s2); gamma_d in kN/m3. */
-permeability_specimen = LAMBDA(dry_mass,height,diameter,specific_gravity,[gravity],LET(gr,IF(ISOMITTED(gravity),9.81,gravity),gd,gr*dry_mass/(PI()*diameter^2*height/4),VSTACK(gd,specific_gravity*gr/gd-1)));
+permeability_specimen = LAMBDA(dry_mass,height,diameter,specific_gravity,[gravity_acceleration],LET(gr,IF(ISOMITTED(gravity_acceleration),gravity(),gravity_acceleration),gd,gr*dry_mass/(PI()*diameter^2*height/4),VSTACK(gd,specific_gravity*gr/gd-1)));
 
 /** Ratio of the viscosity of water at the test temperature to that at 20 C, eta(T)/eta(20): multiplies a permeability measured at T to give the permeability at 20 C. */
 permeability_viscosity_ratio = LAMBDA(temperature,water_viscosity(temperature)/water_viscosity(20));
@@ -2358,10 +2355,10 @@ permeability_viscosity_ratio = LAMBDA(temperature,water_viscosity(temperature)/w
 polynomial_fit = LAMBDA(x_values,y_values,degree,LET(data,numeric_rows(HSTACK(TOCOL(x_values),TOCOL(y_values))),xs,CHOOSECOLS(data,1),ys,CHOOSECOLS(data,2),powers,xs^SEQUENCE(1,degree+1,0),g_matrix,MMULT(TRANSPOSE(powers),powers),h_vector,MMULT(TRANSPOSE(powers),ys),MMULT(MINVERSE(g_matrix),h_vector)));
 
 /** Volume of the hole of the sand cone test (cm3): (jar_before - jar_after - Wc)/(gamma_sand/g). jar_before, jar_after masses of jar and sand before and after the test (g); cone_before, cone_after masses of jar and sand before and after filling the cone and  */
-sand_cone_volume = LAMBDA(jar_before,jar_after,cone_before,cone_after,gamma_sand,[gravity],LET(gr,IF(ISOMITTED(gravity),9.81,gravity),Wc,AVERAGE(trim_rows(cone_before-cone_after,cone_before)),(jar_before-jar_after-Wc)/(gamma_sand/gr)));
+sand_cone_volume = LAMBDA(jar_before,jar_after,cone_before,cone_after,gamma_sand,[gravity_acceleration],LET(gr,IF(ISOMITTED(gravity_acceleration),gravity(),gravity_acceleration),Wc,AVERAGE(trim_rows(cone_before-cone_after,cone_before)),(jar_before-jar_after-Wc)/(gamma_sand/gr)));
 
 /** Unit weight of the sand of the sand cone (kN/m3): g·(mold and sand - mold)/(pi·D²·H/4). Masses in g, D and H in cm; one test per row, the results stop at the last test. Optional g (default 9.81 m/s2). */
-sand_unit_weight = LAMBDA(mass_mold_sand,mass_mold,mold_diameter,mold_height,[gravity],LET(gr,IF(ISOMITTED(gravity),9.81,gravity),trim_rows(gr*(mass_mold_sand-mass_mold)/(PI()*mold_diameter^2*mold_height/4),mass_mold_sand)));
+sand_unit_weight = LAMBDA(mass_mold_sand,mass_mold,mold_diameter,mold_height,[gravity_acceleration],LET(gr,IF(ISOMITTED(gravity_acceleration),gravity(),gravity_acceleration),trim_rows(gr*(mass_mold_sand-mass_mold)/(PI()*mold_diameter^2*mold_height/4),mass_mold_sand)));
 
 /** Dry unit weight for the degree of saturation S at water content w: gamma_d = Gs gamma_w / (1 + w Gs / S). */
 saturation_line = LAMBDA(water_content,specific_gravity,saturation,[water_unit_weight], LET(gw, IF(ISOMITTED(water_unit_weight), unit_weight_water(), water_unit_weight), specific_gravity*gw/(1+specific_gravity*water_content/saturation)));

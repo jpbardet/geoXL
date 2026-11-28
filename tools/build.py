@@ -22,7 +22,7 @@ import hashlib, html, json, os, re, shutil, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-DOCS = ROOT / "docs"
+DOCS = Path(os.environ.get("GEOXL_DOCS", ROOT / "docs")).resolve()
 LAB_DOCS = Path(os.environ.get("GEOLABXL_DOCS", ROOT.parent / "geolabXL" / "docs")).resolve()
 DOC = ROOT / "documentation"
 E = lambda t: html.escape(str(t), quote=False)
@@ -237,7 +237,7 @@ gx_order = gmap["order"][:]
 gx_order.insert(gx_order.index("Soil classification") + 1, "Soil laboratory tests")
 
 # Groups follow the chapters of Experimental Soil Mechanics (Bardet, 1997).
-LAB_GROUPS = [("Ch. 1 Grain size: sieve, hydrometer, pipette & buoyancy", ("sieve_", "hydrometer_", "pipette_", "buoyancy_", "grainsize", "step_table")),
+LAB_GROUPS = [("Ch. 1 Grain size: sieve, hydrometer, pipette & buoyancy", ("sieve_", "hydrometer_", "pipette_", "buoyancy_", "grainsize", "step_profile")),
               ("Ch. 2 Water content & soil classification", ("water_content", "classify_", "astmtable")),
               ("Ch. 3 Density: specific gravity", ("specific_gravity",)),
               ("Ch. 4 Permeability & seepage", ("water_density", "water_viscosity", "seepage_")),

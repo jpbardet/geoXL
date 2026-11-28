@@ -148,10 +148,30 @@ def apply_arg_rules(toks):
 _m = re.search(r"const RENAMED_FUNCTIONS=\{(.*?)\};", (ROOT / "tools/updater-core.js").read_text(), re.S)
 RENAMED_FUNCTIONS = dict(re.findall(r"(\w+):'(\w+)'", _m.group(1))) if _m else {}
 
+# Calls that get an extra argument when renamed (APPEND_ARGUMENTS in tools/updater-core.js).
+_a = re.search(r"const APPEND_ARGUMENTS=\{(.*?)\};", (ROOT / "tools/updater-core.js").read_text(), re.S)
+APPEND_ARGUMENTS = {name: {int(n): t for n, t in re.findall(r"(\d+):'([^']*)'", body)}
+                    for name, body in re.findall(r"(\w+):\{([^}]*)\}", _a.group(1))} if _a else {}
+def append_args(toks):
+    toks = list(toks); stack = []; inserts = []
+    for i, v in enumerate(toks):
+        if v == "(": stack.append([i, 0, 0])
+        elif v == "{" and stack: stack[-1][2] += 1
+        elif v == "}" and stack: stack[-1][2] -= 1
+        elif v == "," and stack and not stack[-1][2]: stack[-1][1] += 1
+        elif v == ")" and stack:
+            start, commas, _ = stack.pop()
+            if start and not (start >= 2 and toks[start - 2] == "!"):
+                name = re.sub(r"^(?:geoexcel|geoxl)[._]", "", toks[start - 1].lower()).replace(".", "_")
+                rule = APPEND_ARGUMENTS.get(name); n = 0 if i == start + 1 else commas + 1
+                if rule and n in rule: inserts.append((i, rule[n]))
+    for i, text in sorted(inserts, reverse=True): toks[i:i] = [",", text]
+    return toks
+
 PREFIX = re.compile(r"^(?:_xldudf_(?:geoxl|geoexcel)_|(?:geoxl|geoexcel)\.)(.+)$", re.I)
 def rename(f, mapping):
     out = []
-    toks = tokens(f)
+    toks = append_args(tokens(f))
     for idx, v in enumerate(toks):
         if re.match(r"[A-Za-z_]", v):
             k = v.lower()
