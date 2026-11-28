@@ -14,7 +14,7 @@ The textbook explains the teaching workbooks.
 
 The updater reads `docs/library/current.json` and verifies the version and
 SHA256 of its published library snapshot. It does not fetch the development
-Gist. Current published version: 0.46 (2026-11-28); earlier snapshots are kept under `docs/library/releases/`, and a frozen copy of each release page under `docs/releases/`. Native Excel
+Gist. Current published version: 0.47 (2026-11-28); earlier snapshots are kept under `docs/library/releases/`, and a frozen copy of each release page under `docs/releases/`. Native Excel
 numerical and iterative-tool release validation remains pending.
 
 Development tools, candidate testing and future release approval are maintained
@@ -36,6 +36,8 @@ Version 0.23 removes `bearing_inclinationFactors`; `bearing_capacity_inclined(..
 Version 0.24 adds nine mse_ functions for mechanically stabilized earth walls: earth pressure coefficient Kr (Rankine, AASHTO/FHWA simplified, coherent gravity), active zone (Rankine or bilinear), pullout factor F*, internal and external stability tables for ASD or LRFD, chart data, and a result reader. No existing function changed.
 
 Version 0.25 adds 13 soil-laboratory functions and the separate laboratory page geolabXL 0.1. No existing function changed.
+
+Version 0.47 continues the explicit argument names: the soil classification group (classify_ASTM, classify_CPT_LCPC, classify_PMT_LCPC: percent_passing_no4, cone_resistance, limit_pressure, soil_type, pile_type, ...) and the elastic_ functions (circle_radius, radial_distance, depth, poisson_ratio, strip_width, horizontal_offset, ...). classify_Plasticity is renamed classify_plasticity (Excel names ignore case, so existing formulas keep working) and tests its defaulted organic flag. Argument order is unchanged everywhere. geolabXL 0.21 is rebuilt from it.
 
 Version 0.46 gives the bearing-capacity functions explicit argument names (for example friction_angle, cohesion, footing_width, footing_depth, depths, limit_pressures instead of phi, coh, B, D, z, pl); the order of the arguments is unchanged, so existing formulas keep working. Coulomb_forces now calls Coulomb_cohesiveforces with zero cohesion, and the two cantilever sheet-pile design functions share a new two-equation Newton solver, newton_solve2; results are unchanged. The pages have a back-to-top button. geolabXL 0.20 is the same laboratory library, rebuilt from geoXL 0.46.
 

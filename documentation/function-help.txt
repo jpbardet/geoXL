@@ -73,18 +73,18 @@ returns: Constant 100 × 2 table {group symbol, group name} of ASTM D2487 group 
 notes: Stored in the library like the LAMBDAs, so workbooks no longer need the ASTMnames sheet. The updater replaces an older ASTMtable name that pointed to that sheet.
 
 [classify_ASTM]
-list: Two-column table {symbol, group name}: normally ASTMtable; "" also uses ASTMtable
-pf4_: Percent passing No. 4 sieve (%)
-pf200_: Percent passing No. 200 sieve (%)
-Cu_: Coefficient of uniformity Cu = D60/D10, optional
-Cc_: Coefficient of curvature Cc = D30²/(D10·D60), optional
-LL_: Liquid limit LL (%), optional
-PL_: Plastic limit PL (%), optional
-organic_: Organic indicator: omit or 0 = inorganic, 1 = organic (organic fine soils are reported as OL or OH)
+names_table: Two-column table {symbol, group name}: normally ASTMtable; "" also uses ASTMtable
+percent_passing_no4: Percent passing No. 4 sieve (%)
+percent_passing_no200: Percent passing No. 200 sieve (%)
+uniformity_coefficient: Coefficient of uniformity Cu = D60/D10, optional
+curvature_coefficient: Coefficient of curvature Cc = D30²/(D10·D60), optional
+liquid_limit: Liquid limit LL (%), optional
+plastic_limit: Plastic limit PL (%), optional
+organic: Organic indicator: omit or 0 = inorganic, 1 = organic (organic fine soils are reported as OL or OH)
 returns: Text "symbol - group name", e.g. "CL - Lean clay with sand"; organic soils give "OL - Organic clay", "OH - Sandy organic silt" etc.
 notes: From 0.14 its group names agree with classify_ASTM2487, which follows the D2487 flow charts without a table.
 
-[classify_Plasticity]
+[classify_plasticity]
 liquid_limit: Liquid limit LL (%)
 plastic_limit: Plastic limit PL (%)
 organic: Organic indicator: omit or 0 = inorganic, 1 = organic
@@ -198,84 +198,82 @@ intercept: Intercept of the line
 returns: Two columns {x, y} of the crossings, #N/A if none.
 
 [elastic_circular_radius]
-s: Stress ratio Δσz/q under the centre (0 ≤ s < 1)
+stress_ratio: Stress ratio Δσz/q under the centre (0 ≤ s < 1)
 returns: Ratio r/z of a circular load giving that stress ratio (for influence charts).
 
 [elastic_circular_stress]
-rValue: Radius of the loaded circle (m)
-z: Depth below the centre (m)
-nu_: Poisson's ratio, optional, default 0.3
+circle_radius: Radius of the loaded circle (m)
+depth: Depth below the centre (m)
+poisson_ratio: Poisson's ratio, optional, default 0.3
 returns: Row {label, Δσz/q, Δσr/q}. Multiply by the applied pressure.
 
 [elastic_embankment]
-b1z: Ratio b1/z (half crest width over depth)
-b2z: Ratio b2/z (horizontal length of the side slope over depth, ≠ 0)
+half_crest_depth_ratio: Ratio b1/z (half crest width over depth)
+slope_depth_ratio: Ratio b2/z (horizontal length of the side slope over depth, ≠ 0)
 returns: Osterberg influence factor I; Δσz = I·q.
 
 [elastic_Janbu_mu0]
-DB: Depth ratio D/B
-LB: Length ratio L/B: 1, 2, 5, 10, 20, 50, 100 or 200
+depth_width_ratio: Depth ratio D/B
+length_width_ratio: Length ratio L/B: 1, 2, 5, 10, 20, 50, 100 or 200
 returns: Janbu μ0 (chart interpolation).
 
 [elastic_Janbu_mu1]
-LB: Chart abscissa (H/B)
-DB: Curve: "circle" or L/B = 1, 2, 5, 10, 20, 50, 100
+thickness_width_ratio: Chart abscissa H/B (thickness of the compressible layer over footing width)
+length_width_ratio: Curve: "circle" or L/B = 1, 2, 5, 10, 20, 50, 100
 returns: Janbu μ1 (chart interpolation on a log axis).
-notes: Argument names follow the LAMBDA; check the axis meaning against the original Janbu chart.
 
 [elastic_lineload]
-x: Horizontal offset from the load (m)
-y: Depth (m)
+horizontal_offset: Horizontal offset from the load (m)
+depth: Depth (m)
 returns: Row {label, σx, σy, τxy} per unit line load; multiply by the load (kN/m).
 
 [elastic_Newmark_factor]
-m: Ratio B/z (rectangle side over depth)
-n: Ratio L/z (other side over depth)
+width_depth_ratio: Ratio B/z (rectangle side over depth)
+length_depth_ratio: Ratio L/z (other side over depth)
 returns: Influence factor under a corner; Δσz = I·q.
 
 [elastic_Newmark_stress]
-x_: x coordinate of the point
-y_: y coordinate of the point
-z_: Depth of the point
-pt: Rectangle corners (4 rows × 2 columns, opposite corners in rows 1 and 3)
+x_coordinate: x coordinate of the point
+y_coordinate: y coordinate of the point
+depth: Depth of the point
+rectangle_corners: Rectangle corners (4 rows × 2 columns, opposite corners in rows 1 and 3)
 returns: Influence factor at (x, y, z); Δσz = I·q.
-notes: z = 0 is replaced by z = 1, as in the LAMBDA.
+notes: depth = 0 is replaced by depth = 1, as in the LAMBDA.
 
 [elastic_pointload]
-rValue: Horizontal distance from the load (m)
-z: Depth (m)
-nu_: Poisson's ratio, optional, default 0.3
+radial_distance: Horizontal distance from the load (m)
+depth: Depth (m)
+poisson_ratio: Poisson's ratio, optional, default 0.3
 returns: Row {label, σz, σr, σθ, τrz} per unit point load; multiply by P (kN).
 
 [elastic_sector]
-x: x coordinate of the point
-y: y coordinate of the point
-z: Depth
-pts: Polygon vertices (two columns x, y)
+x_coordinate: x coordinate of the point
+y_coordinate: y coordinate of the point
+depth: Depth
+polygon: Polygon vertices (two columns x, y)
 returns: Influence factor; Δσz = I·q.
 
 [elastic_sector_row]
-txy: Row: ray angle (radians) followed by the flattened polygon coordinates
+ray_row: Row: ray angle (radians) followed by the flattened polygon coordinates
 returns: Contribution of one ray (helper for elastic_sector).
 
 [elastic_sector_slice]
-ra: Inner radius
-rb: Outer radius
-z: Depth
-dt: Angular weight (sector angle / 2π)
+inner_radius: Inner radius
+outer_radius: Outer radius
+depth: Depth
+angular_weight: Angular weight (sector angle / 2π)
 returns: Contribution of one annular sector.
 
 [elastic_stripload]
-B: Full width of the strip (m)
-x: Horizontal offset from the strip centre (m)
-y: Depth (m)
+strip_width: Full width of the strip (m)
+horizontal_offset: Horizontal offset from the strip centre (m)
+depth: Depth (m)
 returns: Row {label, σy/q, σx/q, τxy/q}.
-notes: See elastic_stripload_xy for the {σx, σy, τxy} order used in retaining-wall sheets.
 
 [elastic_triangle]
-B: Loaded width (m)
-x: Horizontal offset (m)
-y: Depth (m)
+loaded_width: Loaded width (m)
+horizontal_offset: Horizontal offset (m)
+depth: Depth (m)
 returns: Row {label, σy/q, σx/q, τxy/q}; q is the maximum pressure.
 
 [Interpolate]
@@ -434,15 +432,15 @@ n_: Number of segments, optional, default 100
 returns: Header + n+1 points {x, y} for a scatter chart.
 
 [classify_CPT_LCPC]
-qc: Cone resistance qc (MPa)
-soil: "clay", "silt", "sand", "gravel" or "chalk"
-pile: Pile type: "drilled", "cast", "steel" or "concrete"
+cone_resistance: Cone resistance qc (MPa)
+soil_type: "clay", "silt", "sand", "gravel" or "chalk"
+pile_type: Pile type: "drilled", "cast", "steel" or "concrete"
 returns: Row {category, kc, β, qs max (MPa)} for the LCPC method.
 
 [classify_PMT_LCPC]
-pl: Limit pressure pl (MPa)
-soil: Soil type ("clay" … "rock")
-pile: Pile installation type
+limit_pressure: Limit pressure pl (MPa)
+soil_type: "clay", "silt", "sand", "gravel", "chalk", "marl" or "rock"
+pile_type: Pile installation type: "dry", "mud", "temporary", "permanent", "pier", "steel", "concrete", "moulded", "coated", "low" or "high"
 returns: Row {kp, shaft-friction curve number}.
 
 [CPT_average_qc]

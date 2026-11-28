@@ -1,4 +1,4 @@
-// GeoEXCEL version 0.46 — complete consolidated named-LAMBDA library (documented)
+// GeoEXCEL version 0.47 — complete consolidated named-LAMBDA library (documented)
 // Module name: GeoEXCEL
 // Paste this entire file into the GeoEXCEL module in Excel Labs.
 // Local names use underscores. Worksheet example: =GeoEXCEL.water_pressure(3, 2)
@@ -142,9 +142,18 @@
 //                    coh -> cohesion, B -> footing_width, D -> footing_depth, z -> depths, pl -> limit_pressures.
 //                    Arguments keep their order, so workbook calls are unchanged; the formulas keep the short
 //                    symbols through LET aliases. Same results.
+// 0.47 (2026-11-28): explicit argument names, soil classification group: classify_ASTM (list -> names_table,
+//                    pf4_, pf200_, Cu_, Cc_, LL_, PL_, organic_ -> the names of classify_USC), classify_CPT_LCPC
+//                    (qc, soil, pile -> cone_resistance, soil_type, pile_type), classify_PMT_LCPC (pl, soil, pile ->
+//                    limit_pressure, soil_type, pile_type). Same results.
+//                    classify_plasticity tests its defaulted organic_ flag (it tested the raw optional argument).
+//                    Explicit argument names, elastic_ functions (14): e.g. rValue, z, nu_ -> circle_radius or
+//                    radial_distance, depth, poisson_ratio; B, x, y -> strip_width, horizontal_offset, depth;
+//                    elastic_Janbu_mu1 (LB, DB -> thickness_width_ratio H/B, length_width_ratio). Same results.
+//                    classify_Plasticity renamed classify_plasticity (Excel names ignore case: workbook calls unchanged).
 
 /** Library version and release date, as text. Use =GeoEXCEL.version() to check which version is installed. */
-version = LAMBDA("GeoEXCEL 0.46 (2026-11-28)");
+version = LAMBDA("GeoEXCEL 0.47 (2026-11-28)");
 
 /** Angle in degrees of the point (x, y), like ATAN2 but with y first. */
 atan2d = LAMBDA(y,x,DEGREES(ATAN2(x,y)));
@@ -209,20 +218,19 @@ classify_AASHTO = LAMBDA(percent_passing_no10,percent_passing_no40,percent_passi
 /** ASTM classification lookup: 100 rows {group symbol, group name}, in the original row order with repeated symbols. Use ASTMtable as the first argument of classify_ASTM. Stored in the library, so no ASTMnames worksheet is needed. */
 ASTMtable = {"Pt","Peat";"SW","Well-graded sand";"SW","Well-graded sand with gravel";"SP","Poorly graded sand";"SP","Poorly graded sand with gravel";"SW-SM","Well-graded sand with silt";"SW-SM","Well-graded sand with silt and gravel";"SW-SC","Well-graded sand with clay (or silty clay)";"SW-SC","Well-graded sand with clay and gravel (or silty clay and gravel)";"SP-SM","Poorly graded sand with silt";"SP-SM","Poorly graded sand with silt and gravel";"SP-SC","Poorly graded sand with clay (or silty clay)";"SP-SC","Poorly graded sand with clay and gravel (or silty clay and gravel)";"SM","Silty sand";"SM","Silty sand with gravel";"SC","Clayey sand";"SC","Clayey sand with gravel";"SC-SM","silty, clayey sand";"SC-SM","silty, clayey sand with gravel";"GW","Well-graded gravel";"GW","Well-graded gravel with sand";"GP","Poorly graded gravel";"GP","Poorly graded gravel with sand";"GW-GM","Well-graded gravel with silt";"GW-GM","Well-graded gravel with silt and sand";"GW-GC","Well-graded gravel with clay (or silty clay)";"GW-GC","Well-graded gravel with clay and sand (or silty clay and sand)";"GP-GM","Poorly graded gravel with silt";"GP-GM","Poorly graded gravel with silt and sand";"GP-GC","Poorly graded gravel with clay (or silty clay)";"GP-GC","Poorly graded gravel with clay and sand (or silty clay and sand)";"GM","Silty gravel";"GM","Silty gravel with sand";"GC","Clayey gravel";"GC","Clayey gravel with sand";"GC-GM","silty, clayey gravel";"GC-GM","silty, clayey gravel with sand";"CL","Lean clay";"CL","Lean clay with sand";"CL","Lean clay with gravel";"CL","Sandy lean clay";"CL","Sandy lean clay with gravel";"CL","Gravelly lean clay";"CL","Gravelly lean clay with sand";"CL-ML","Silty clay";"CL-ML","Silty clay with sand";"CL-ML","Silty clay with gravel";"CL-ML","Sandy silty clay";"CL-ML","Sandy silty clay with gravel";"CL-ML","Gravelly silty clay";"CL-ML","Gravelly silty clay with sand";"ML","Silt";"ML","Silt with sand";"ML","Silt with gravel";"ML","Sandy silt";"ML","Sandy silt with gravel";"ML","Gravelly silt";"ML","Gravelly silt with sand";"OML","Organic silt";"OML","Organic silt with sand";"OML","Organic silt with gravel";"OML","Sandy organic silt";"OML","Sandy organic silt with gravel";"OML","Gravelly organic silt";"OML","Gravelly organic silt with sand";"OML","Organic clay";"OML","Organic clay with sand";"OML","Organic clay with gravel";"OML","Sandy organic clay";"OML","Sandy organic clay with gravel";"OML","Gravelly organic clay";"OML","Gravelly organic clay with sand";"CH","Fat clay";"CH","Fat clay with sand";"CH","Fat clay with gravel";"CH","Sandy fat clay";"CH","Sandy fat clay with gravel";"CH","Gravelly fat clay";"CH","Gravelly fat clay with sand";"MH","Elastic silt";"MH","Elastic silt with sand";"MH","Elastic silt with gravel";"MH","Sandy elastic silt";"MH","Sandy elastic silt with gravel";"MH","Gravelly elastic silt";"MH","Gravelly elastic silt with sand";"OCH","Organic clay";"OCH","Organic clay with sand";"OCH","Organic clay with gravel";"OCH","Sandy organic clay";"OCH","Sandy organic clay with gravel";"OCH","Gravelly organic clay";"OCH","Gravelly organic clay with sand";"OCH","Organic silt";"OCH","Organic silt with sand";"OCH","Organic silt with gravel";"OCH","Sandy organic silt";"OCH","Sandy organic silt with gravel";"OCH","Gravelly organic silt";"OCH","Gravelly organic silt with sand"};
 
-/** USCS symbol with ASTM group name from a two-column lookup table (symbol | descriptions). Inputs: list (normally ASTMtable; "" also uses ASTMtable), % passing No.4 and No.200, optional Cu, Cc, LL, PL, organic. */
-classify_ASTM = LAMBDA(list, pf4_, pf200_, [Cu_], [Cc_], [LL_], [PL_], [organic_],
-    LET(
-        organic, IF(ISOMITTED(organic_), 0, organic_),
-        Cu, IF(ISOMITTED(Cu_), 0, Cu_),
-        Cc, IF(ISOMITTED(Cc_), 0, Cc_),
-        LL, IF(ISOMITTED(LL_), 0, LL_),
-        PL, IF(ISOMITTED(PL_), 0, PL_),
+/** USCS symbol with ASTM group name from a two-column lookup table (symbol | descriptions). Inputs: names_table (normally ASTMtable; "" also uses ASTMtable), percent_passing_no4, percent_passing_no200, optional uniformity_coefficient Cu, curvature_coefficient Cc, liquid_limit LL, plastic_limit PL, organic. */
+classify_ASTM = LAMBDA(names_table, percent_passing_no4, percent_passing_no200, [uniformity_coefficient], [curvature_coefficient], [liquid_limit], [plastic_limit], [organic],
+    LET(list, names_table, pf4_, percent_passing_no4, pf200_, percent_passing_no200, organic_flag, IF(ISOMITTED(organic), 0, organic),
+        Cu, IF(ISOMITTED(uniformity_coefficient), 0, uniformity_coefficient),
+        Cc, IF(ISOMITTED(curvature_coefficient), 0, curvature_coefficient),
+        LL, IF(ISOMITTED(liquid_limit), 0, liquid_limit),
+        PL, IF(ISOMITTED(plastic_limit), 0, plastic_limit),
         sand, pf4_-pf200_,
         gravel, 100-pf4_,
         plus, 100-pf200_,
-        USC_, classify_USC(pf4_, pf200_, Cu, Cc, LL, PL, organic),
+        USC_, classify_USC(pf4_, pf200_, Cu, Cc, LL, PL, organic_flag),
         sym, IF(USC_="CL & ML", "CL-ML", USC_),
-        isOrg, AND(organic>0, OR(sym="ML", sym="CL", sym="CL-ML", sym="MH", sym="CH")),
+        isOrg, AND(organic_flag>0, OR(sym="ML", sym="CL", sym="CL-ML", sym="MH", sym="CH")),
         key, IF(isOrg, IF(OR(sym="MH", sym="CH"), "OCH", "OML"), sym),
         offset, IF(AND(isOrg, OR(sym="CL", sym="CL-ML", sym="MH")), 7, 0),
         i, IFS(plus<15, 1, plus<30, IF(sand>=gravel, 2, 3), sand>=gravel, IF(gravel>=15, 5, 4), TRUE, IF(sand>=15, 7, 6)),
@@ -234,13 +242,13 @@ classify_ASTM = LAMBDA(list, pf4_, pf200_, [Cu_], [Cc_], [LL_], [PL_], [organic_
     ));
 
 /** Fine-grained soil symbol from the plasticity chart (CL, CH, ML, MH, OL, OH, CL & ML). Inputs: LL, PL in %, optional organic (0 = inorganic). */
-classify_Plasticity = LAMBDA(liquid_limit, plastic_limit, [organic],
+classify_plasticity = LAMBDA(liquid_limit, plastic_limit, [organic],
     LET(
         organic_, IF(ISOMITTED(organic), 0, organic),
         PI, liquid_limit-plastic_limit,
         isAboveUline, IFS(liquid_limit<7, PI>liquid_limit, AND(7<=liquid_limit, liquid_limit<=15), PI>7, TRUE, PI>0.9*(liquid_limit-8)),
         isAboveAline, IF(liquid_limit<25.48, PI>4, PI>0.73*(liquid_limit-20)),
-        IFS(liquid_limit<plastic_limit, "Error: Liquid limit must be larger or equal to plastic limit", isAboveUline, "Error: Above U line in plasticity chart", AND(4<=PI, PI<=7, liquid_limit>PI, PI>=0.73*(liquid_limit-20)), "CL & ML", isAboveAline, IF(organic=0, "C", "O")&IF(liquid_limit>50, "H", "L"), TRUE, IF(organic=0, "M", "O")&IF(liquid_limit>50, "H", "L"))
+        IFS(liquid_limit<plastic_limit, "Error: Liquid limit must be larger or equal to plastic limit", isAboveUline, "Error: Above U line in plasticity chart", AND(4<=PI, PI<=7, liquid_limit>PI, PI>=0.73*(liquid_limit-20)), "CL & ML", isAboveAline, IF(organic_=0, "C", "O")&IF(liquid_limit>50, "H", "L"), TRUE, IF(organic_=0, "M", "O")&IF(liquid_limit>50, "H", "L"))
     ));
 
 /** USCS group symbol from gradation and plasticity. Inputs: % passing No.4 and No.200, optional Cu = D60/D10, Cc = D30²/(D10·D60), LL, PL, organic. */
@@ -251,7 +259,7 @@ classify_USC = LAMBDA(percent_passing_no4, percent_passing_no200, [uniformity_co
         Cc, IF(ISOMITTED(curvature_coefficient), 0, curvature_coefficient),
         LL, IF(ISOMITTED(liquid_limit), 0, liquid_limit),
         PL, IF(ISOMITTED(plastic_limit), 0, plastic_limit),
-        fines, classify_Plasticity(LL, PL),
+        fines, classify_plasticity(LL, PL),
         clayFines, LEFT(fines, 1)="C",
         isSand, percent_passing_no4-percent_passing_no200>=100-percent_passing_no4,
         isWellGraded, IF(isSand, AND(Cu>6, Cc>1, Cc<3), AND(Cu>4, Cc>1, Cc<3)),
@@ -402,26 +410,24 @@ depth_doubled = LAMBDA(depth,     SORT(VSTACK(depth, DROP(DROP(depth, 1), -1))))
 /** Depth below a reference elevation (default: the first elevation) for each elevation. */
 depth_from_elevation = LAMBDA(elevation,[reference_elevation],     LET(top, IF(ISOMITTED(reference_elevation), INDEX(elevation, 1), reference_elevation),         top - elevation));
 
-/** Normalized radius r/z of a circular load giving vertical stress ratio s (0 ≤ s < 1). Used to build influence charts. */
-elastic_circular_radius = LAMBDA(s, SQRT(1/(1-s)^(2/3)-1));
+/** Normalized radius r/z of a circular load giving the vertical stress ratio stress_ratio s = Δσz/q (0 ≤ s < 1). Used to build influence charts. */
+elastic_circular_radius = LAMBDA(stress_ratio, LET(s, stress_ratio, SQRT(1/(1-s)^(2/3)-1)));
 
-/** Stress ratios {sz, sr} under the centre of a uniformly loaded circle. Inputs: rValue load radius, z depth, optional nu_ (default 0.3). Multiply by the load pressure. */
-elastic_circular_stress = LAMBDA(rValue, z, [nu_],
-    LET(
-        nu, IF(ISOMITTED(nu_), 0.3, nu_),
+/** Stress ratios {sz, sr} under the centre of a uniformly loaded circle. Inputs: circle_radius, depth z, optional poisson_ratio ν (default 0.3). Multiply by the load pressure. */
+elastic_circular_stress = LAMBDA(circle_radius, depth, [poisson_ratio],
+    LET(rValue, circle_radius, z, depth, nu, IF(ISOMITTED(poisson_ratio), 0.3, poisson_ratio),
         D, rValue^2+z^2,
         sz, 1-1/(1+(rValue/z)^2)^1.5,
         sr, 1/2*(1+2*nu-2*(1+nu)*z/SQRT(D)+z^3/D^1.5),
         HSTACK("Stress sz, sr =", sz, sr)
     ));
 
-/** Vertical stress influence factor under an embankment (Osterberg). Inputs: b1z = b1/z, b2z = b2/z (b2z ≠ 0). */
-elastic_embankment = LAMBDA(b1z, b2z, (ATAN(b1z)+(b1z+b2z)/b2z*(ATAN(b1z+b2z)-ATAN(b1z)))/PI());
+/** Vertical stress influence factor under an embankment (Osterberg). Inputs: half_crest_depth_ratio b1/z, slope_depth_ratio b2/z (≠ 0). */
+elastic_embankment = LAMBDA(half_crest_depth_ratio, slope_depth_ratio, LET(b1z, half_crest_depth_ratio, b2z, slope_depth_ratio, (ATAN(b1z)+(b1z+b2z)/b2z*(ATAN(b1z+b2z)-ATAN(b1z)))/PI()));
 
-/** Janbu μ0 settlement factor from digitized chart. Inputs: DB = D/B, LB = L/B (1, 2, 5, 10, 20, 50, 100 or 200). */
-elastic_Janbu_mu0 = LAMBDA(DB, LB,
-    LET(
-        XY, SWITCH(LB, 1, {0.1, 0.475, 0.615, 0.892, 1.17, 1.876, 2.965, 4.12, 6.994, 12.393, 21.647, 1000;1, 0.859, 0.816, 0.755, 0.703, 0.633, 0.586, 0.556, 0.53, 0.509, 0.501, 0.5}, 2, {0.1, 0.606, 0.867, 1.154, 1.603, 2.498, 3.836, 6.511, 12.043, 19.585, 30, 1000;1, 0.869, 0.81, 0.76, 0.706, 0.643, 0.598, 0.562, 0.527, 0.514, 0.508, 0.5}, 5, {0.1, 0.972, 1.45, 2.196, 2.645, 4.301, 7.095, 12.393, 21.037, 40, 1000;1, 0.851, 0.793, 0.729, 0.702, 0.641, 0.588, 0.547, 0.523, 0.51, 0.505}, 10, {0.1, 1, 1.389, 2.015, 3.52, 6.149, 10.589, 17.22, 28.406, 40.039, 1000;1, 0.881, 0.838, 0.789, 0.714, 0.647, 0.593, 0.555, 0.526, 0.516, 0.505}, 20, {0.1, 1.65, 2.721, 4.301, 5.891, 10.29, 17.975, 32.774, 67.002, 95.8, 1000;1, 0.848, 0.799, 0.742, 0.702, 0.643, 0.592, 0.545, 0.517, 0.515, 0.505}, 50, {0.1, 0.819, 1.275, 1.931, 2.882, 4.822, 7.301, 9.858, 18.763, 34.703, 67.002, 123.928, 207.382, 400, 1000;1, 0.929, 0.896, 0.864, 0.831, 0.784, 0.739, 0.705, 0.642, 0.591, 0.551, 0.527, 0.515, 0.51, 0.505}, 100, {0.1, 2.228, 3.325, 4.686, 6.895, 10.144, 14.095, 24.621, 40.616, 67.967, 127.523, 213.399, 400, 1000;1, 0.874, 0.838, 0.809, 0.773, 0.74, 0.706, 0.655, 0.617, 0.581, 0.546, 0.529, 0.51, 0.505}, 200, {0.1, 1.137, 2.044, 3.051, 4.24, 5.891, 8.185, 11.872, 16.975, 23.927, 33.246, 48.915, 71.969, 108.96, 177.193, 288.156, 455.392, 660.504;1, 0.937, 0.894, 0.863, 0.839, 0.812, 0.783, 0.756, 0.727, 0.698, 0.674, 0.642, 0.616, 0.587, 0.56, 0.536, 0.521, 0.51}),
+/** Janbu μ0 settlement factor from digitized chart. Inputs: depth_width_ratio D/B, length_width_ratio L/B (1, 2, 5, 10, 20, 50, 100 or 200). */
+elastic_Janbu_mu0 = LAMBDA(depth_width_ratio, length_width_ratio,
+    LET(DB, depth_width_ratio, LB, length_width_ratio, XY, SWITCH(LB, 1, {0.1, 0.475, 0.615, 0.892, 1.17, 1.876, 2.965, 4.12, 6.994, 12.393, 21.647, 1000;1, 0.859, 0.816, 0.755, 0.703, 0.633, 0.586, 0.556, 0.53, 0.509, 0.501, 0.5}, 2, {0.1, 0.606, 0.867, 1.154, 1.603, 2.498, 3.836, 6.511, 12.043, 19.585, 30, 1000;1, 0.869, 0.81, 0.76, 0.706, 0.643, 0.598, 0.562, 0.527, 0.514, 0.508, 0.5}, 5, {0.1, 0.972, 1.45, 2.196, 2.645, 4.301, 7.095, 12.393, 21.037, 40, 1000;1, 0.851, 0.793, 0.729, 0.702, 0.641, 0.588, 0.547, 0.523, 0.51, 0.505}, 10, {0.1, 1, 1.389, 2.015, 3.52, 6.149, 10.589, 17.22, 28.406, 40.039, 1000;1, 0.881, 0.838, 0.789, 0.714, 0.647, 0.593, 0.555, 0.526, 0.516, 0.505}, 20, {0.1, 1.65, 2.721, 4.301, 5.891, 10.29, 17.975, 32.774, 67.002, 95.8, 1000;1, 0.848, 0.799, 0.742, 0.702, 0.643, 0.592, 0.545, 0.517, 0.515, 0.505}, 50, {0.1, 0.819, 1.275, 1.931, 2.882, 4.822, 7.301, 9.858, 18.763, 34.703, 67.002, 123.928, 207.382, 400, 1000;1, 0.929, 0.896, 0.864, 0.831, 0.784, 0.739, 0.705, 0.642, 0.591, 0.551, 0.527, 0.515, 0.51, 0.505}, 100, {0.1, 2.228, 3.325, 4.686, 6.895, 10.144, 14.095, 24.621, 40.616, 67.967, 127.523, 213.399, 400, 1000;1, 0.874, 0.838, 0.809, 0.773, 0.74, 0.706, 0.655, 0.617, 0.581, 0.546, 0.529, 0.51, 0.505}, 200, {0.1, 1.137, 2.044, 3.051, 4.24, 5.891, 8.185, 11.872, 16.975, 23.927, 33.246, 48.915, 71.969, 108.96, 177.193, 288.156, 455.392, 660.504;1, 0.937, 0.894, 0.863, 0.839, 0.812, 0.783, 0.756, 0.727, 0.698, 0.674, 0.642, 0.616, 0.587, 0.56, 0.536, 0.521, 0.51}),
         n, COUNT(XY)/2,
         m, SEQUENCE(1, n),
         X, INDEX(XY, 1, m),
@@ -429,10 +435,9 @@ elastic_Janbu_mu0 = LAMBDA(DB, LB,
         Interpolate(DB, X, Y, "logx")
     ));
 
-/** Janbu μ1 settlement factor from digitized chart. Inputs: LB (chart abscissa), DB curve selector ("circle", 1, 2, 5, 10, 20, 50 or 100). */
-elastic_Janbu_mu1 = LAMBDA(LB, DB,
-    LET(
-        XY, SWITCH(DB, "circle", {0.1, 0.149, 0.201, 0.284, 0.488, 0.749, 1.288, 2.185, 3.602, 6.023, 12.657, 32.948, 94.786, 319.063, 1000;0.063, 0.087, 0.128, 0.186, 0.267, 0.349, 0.447, 0.529, 0.57, 0.611, 0.625, 0.63, 0.631, 0.633, 0.64}, 1, {0.1, 0.149, 0.201, 0.816, 1.326, 2.249, 3.654, 6.948, 14.6, 1000;0.063, 0.087, 0.128, 0.395, 0.493, 0.58, 0.644, 0.698, 0.717, 0.739}, 2, {0.1, 0.149, 0.201, 0.707, 1.345, 3.079, 6.287, 14.81, 30.678, 85.77, 1000;0.063, 0.087, 0.128, 0.394, 0.59, 0.787, 0.909, 0.991, 1.028, 1.042, 1.053}, 5, {0.1, 0.149, 0.201, 0.284, 0.467, 0.771, 1.345, 2.094, 3.354, 6.469, 14.6, 32.02, 84.554, 210.878, 541.17, 1000;0.063, 0.087, 0.128, 0.186, 0.32, 0.486, 0.693, 0.884, 1.034, 1.23, 1.358, 1.428, 1.482, 1.496, 1.504, 1.506}, 10, {0.1, 0.149, 0.201, 0.284, 0.467, 0.771, 1.345, 2.094, 5.529, 8.984, 18.087, 34.885, 82.173, 199.17, 430.634, 1000;0.063, 0.087, 0.128, 0.186, 0.32, 0.486, 0.693, 0.884, 1.264, 1.414, 1.559, 1.646, 1.723, 1.765, 1.79, 1.798}, 20, {0.1, 0.149, 0.201, 0.284, 0.467, 0.771, 1.345, 2.381, 3.551, 5.222, 8.365, 14.81, 25.847, 43.839, 88.254, 172.667, 368.037;0.063, 0.087, 0.128, 0.186, 0.32, 0.486, 0.693, 0.947, 1.137, 1.309, 1.534, 1.707, 1.84, 1.95, 2.026, 2.074, 2.099}, 50, {0.1, 0.149, 0.201, 0.284, 0.467, 0.771, 1.345, 2.381, 3.551, 5.222, 8.365, 25.48, 42.001, 70.228, 127.931, 268.817, 518.476;0.063, 0.087, 0.128, 0.186, 0.32, 0.486, 0.693, 0.947, 1.137, 1.309, 1.534, 2.052, 2.213, 2.335, 2.417, 2.481, 2.506}, 100, {0.1, 0.149, 0.201, 0.284, 0.467, 0.771, 1.345, 2.381, 3.551, 5.222, 8.365, 89.524, 145.476, 257.545, 469.157, 1000;0.063, 0.087, 0.128, 0.186, 0.32, 0.486, 0.693, 0.947, 1.137, 1.309, 1.534, 2.633, 2.72, 2.773, 2.798, 2.805}),
+/** Janbu μ1 settlement factor from digitized chart. Inputs: thickness_width_ratio H/B (chart abscissa), length_width_ratio: curve "circle" or L/B = 1, 2, 5, 10, 20, 50 or 100. */
+elastic_Janbu_mu1 = LAMBDA(thickness_width_ratio, length_width_ratio,
+    LET(LB, thickness_width_ratio, DB, length_width_ratio, XY, SWITCH(DB, "circle", {0.1, 0.149, 0.201, 0.284, 0.488, 0.749, 1.288, 2.185, 3.602, 6.023, 12.657, 32.948, 94.786, 319.063, 1000;0.063, 0.087, 0.128, 0.186, 0.267, 0.349, 0.447, 0.529, 0.57, 0.611, 0.625, 0.63, 0.631, 0.633, 0.64}, 1, {0.1, 0.149, 0.201, 0.816, 1.326, 2.249, 3.654, 6.948, 14.6, 1000;0.063, 0.087, 0.128, 0.395, 0.493, 0.58, 0.644, 0.698, 0.717, 0.739}, 2, {0.1, 0.149, 0.201, 0.707, 1.345, 3.079, 6.287, 14.81, 30.678, 85.77, 1000;0.063, 0.087, 0.128, 0.394, 0.59, 0.787, 0.909, 0.991, 1.028, 1.042, 1.053}, 5, {0.1, 0.149, 0.201, 0.284, 0.467, 0.771, 1.345, 2.094, 3.354, 6.469, 14.6, 32.02, 84.554, 210.878, 541.17, 1000;0.063, 0.087, 0.128, 0.186, 0.32, 0.486, 0.693, 0.884, 1.034, 1.23, 1.358, 1.428, 1.482, 1.496, 1.504, 1.506}, 10, {0.1, 0.149, 0.201, 0.284, 0.467, 0.771, 1.345, 2.094, 5.529, 8.984, 18.087, 34.885, 82.173, 199.17, 430.634, 1000;0.063, 0.087, 0.128, 0.186, 0.32, 0.486, 0.693, 0.884, 1.264, 1.414, 1.559, 1.646, 1.723, 1.765, 1.79, 1.798}, 20, {0.1, 0.149, 0.201, 0.284, 0.467, 0.771, 1.345, 2.381, 3.551, 5.222, 8.365, 14.81, 25.847, 43.839, 88.254, 172.667, 368.037;0.063, 0.087, 0.128, 0.186, 0.32, 0.486, 0.693, 0.947, 1.137, 1.309, 1.534, 1.707, 1.84, 1.95, 2.026, 2.074, 2.099}, 50, {0.1, 0.149, 0.201, 0.284, 0.467, 0.771, 1.345, 2.381, 3.551, 5.222, 8.365, 25.48, 42.001, 70.228, 127.931, 268.817, 518.476;0.063, 0.087, 0.128, 0.186, 0.32, 0.486, 0.693, 0.947, 1.137, 1.309, 1.534, 2.052, 2.213, 2.335, 2.417, 2.481, 2.506}, 100, {0.1, 0.149, 0.201, 0.284, 0.467, 0.771, 1.345, 2.381, 3.551, 5.222, 8.365, 89.524, 145.476, 257.545, 469.157, 1000;0.063, 0.087, 0.128, 0.186, 0.32, 0.486, 0.693, 0.947, 1.137, 1.309, 1.534, 2.633, 2.72, 2.773, 2.798, 2.805}),
         n, COUNT(XY)/2,
         m, SEQUENCE(1, n),
         X, INDEX(XY, 1, m),
@@ -440,28 +445,25 @@ elastic_Janbu_mu1 = LAMBDA(LB, DB,
         Interpolate(LB, X, Y, "logx")
     ));
 
-/** Stresses {sx, sy, sxy} per unit vertical line load (Flamant). Inputs: x horizontal offset, y depth. Multiply by the line load. */
-elastic_lineload = LAMBDA(x, y,
-    LET(
-        temp, 2/PI()/(x^2+y^2)^2,
+/** Stresses {sx, sy, sxy} per unit vertical line load (Flamant). Inputs: horizontal_offset x, depth y. Multiply by the line load. */
+elastic_lineload = LAMBDA(horizontal_offset, depth,
+    LET(x, horizontal_offset, y, depth, temp, 2/PI()/(x^2+y^2)^2,
         sy, temp*y^3,
         sx, temp*x^2*y,
         sxy, temp*x*y^2,
         HSTACK("Stress sx,sy,sxy =", sx, sy, sxy)
     ));
 
-/** Newmark influence factor under the corner of a uniformly loaded rectangle. Inputs: m = B/z, n = L/z. */
-elastic_Newmark_factor = LAMBDA(m, n,
-    LET(
-        v, 1+m^2+n^2,
+/** Newmark influence factor under the corner of a uniformly loaded rectangle. Inputs: width_depth_ratio m = B/z, length_depth_ratio n = L/z. */
+elastic_Newmark_factor = LAMBDA(width_depth_ratio, length_depth_ratio,
+    LET(m, width_depth_ratio, n, length_depth_ratio, v, 1+m^2+n^2,
         u, ATAN(m*n/SQRT(v)),
         1/(2*PI())*(m*n*(1+v)/SQRT(v)/(1+m^2)/(1+n^2)+u)
     ));
 
-/** Vertical stress factor at any point (x_, y_, z_) under a loaded rectangle by superposition of corner factors. pt: 4 corners, opposite corners in rows 1 and 3. */
-elastic_Newmark_stress = LAMBDA(x_, y_, z_, pt,
-    LET(
-        z, IF(z_=0, 1, z_),
+/** Vertical stress factor at any point (x_coordinate, y_coordinate, depth) under a loaded rectangle by superposition of corner factors. rectangle_corners: 4 corners, opposite corners in rows 1 and 3. */
+elastic_Newmark_stress = LAMBDA(x_coordinate, y_coordinate, depth, rectangle_corners,
+    LET(x_, x_coordinate, y_, y_coordinate, z_, depth, pt, rectangle_corners, z, IF(z_=0, 1, z_),
         x, x_/z,
         y, y_/z,
         xa, INDEX(pt, 1, 1)/z,
@@ -475,10 +477,9 @@ elastic_Newmark_stress = LAMBDA(x_, y_, z_, pt,
         Iaa+Ibb+Iab+Iba
     ));
 
-/** Stresses {sz, sr, st, srz} per unit point load (Boussinesq). Inputs: rValue radial offset, z depth, optional nu_ (default 0.3). */
-elastic_pointload = LAMBDA(rValue, z, [nu_],
-    LET(
-        nu, IF(ISOMITTED(nu_), 0.3, nu_),
+/** Stresses {sz, sr, st, srz} per unit point load (Boussinesq). Inputs: radial_distance r, depth z, optional poisson_ratio ν (default 0.3). */
+elastic_pointload = LAMBDA(radial_distance, depth, [poisson_ratio],
+    LET(rValue, radial_distance, z, depth, nu, IF(ISOMITTED(poisson_ratio), 0.3, poisson_ratio),
         D, rValue^2+z^2,
         sz, 3/(2*PI()*z^2)/(1+(rValue/z)^2)^2.5,
         sr, PI()/2*(3*rValue^2*z/D^2.5-(1-2*nu)/(D+z*SQRT(D))),
@@ -487,10 +488,9 @@ elastic_pointload = LAMBDA(rValue, z, [nu_],
         HSTACK("Stress sz,sr,st,srz =", sz, sr, st, srz)
     ));
 
-/** Vertical stress factor under a point (x, y) at depth z for a uniformly loaded polygon, by integration over 1° sectors. pts: polygon vertices (two columns). */
-elastic_sector = LAMBDA(x, y, z, pts,
-    LET(
-        n, 360,
+/** Vertical stress factor under a point (x_coordinate, y_coordinate) at depth z for a uniformly loaded polygon, by integration over 1° sectors. polygon: vertices (two columns). */
+elastic_sector = LAMBDA(x_coordinate, y_coordinate, depth, polygon,
+    LET(x, x_coordinate, y, y_coordinate, z, depth, pts, polygon, n, 360,
         t, RADIANS(SEQUENCE(n+1, 1, 0, 1)),
         pt, HSTACK(x, y),
         ptz, TOROW((pts-pt)/z),
@@ -499,10 +499,9 @@ elastic_sector = LAMBDA(x, y, z, pts,
         SUM(s)/n
     ));
 
-/** Helper for elastic_sector: contribution of one ray. Input: row with angle (radians) followed by flattened polygon coordinates. */
-elastic_sector_row = LAMBDA(txy,
-    LET(
-        t, INDEX(txy, 1),
+/** Helper for elastic_sector: contribution of one ray. Input: ray_row, the angle (radians) followed by the flattened polygon coordinates. */
+elastic_sector_row = LAMBDA(ray_row,
+    LET(txy, ray_row, t, INDEX(txy, 1),
         V, DROP(txy, , 1),
         pts, WRAPROWS(V, 2),
         rs, intersection_polygon_ray(pts, {0, 0}, t),
@@ -510,13 +509,12 @@ elastic_sector_row = LAMBDA(txy,
         IFERROR(IF(COUNT(s)=2, ABS(INDEX(s, 2)-INDEX(s, 1)), s), 0)
     ));
 
-/** Vertical stress contribution of an annular sector between radii ra and rb at depth z. dt: angular weight (sector angle / 2π). */
-elastic_sector_slice = LAMBDA(ra, rb, z, dt, dt*(1/(1+ra^2/z^2)^(3/2)-1/(1+rb^2/z^2)^(3/2)));
+/** Vertical stress contribution of an annular sector between inner_radius ra and outer_radius rb at depth z. angular_weight: sector angle / 2π. */
+elastic_sector_slice = LAMBDA(inner_radius, outer_radius, depth, angular_weight, LET(ra, inner_radius, rb, outer_radius, z, depth, dt, angular_weight, dt*(1/(1+ra^2/z^2)^(3/2)-1/(1+rb^2/z^2)^(3/2))));
 
-/** Stress ratios {sy, sx, sxy} under a uniform strip load. Inputs: B full width, x offset from centre, y depth. Multiply by the pressure. */
-elastic_stripload = LAMBDA(B, x, y,
-    LET(
-        tm, ATAN2(y, x-B/2),
+/** Stress ratios {sy, sx, sxy} under a uniform strip load. Inputs: strip_width B (full width), horizontal_offset x from the centre, depth y. Multiply by the pressure. */
+elastic_stripload = LAMBDA(strip_width, horizontal_offset, depth,
+    LET(B, strip_width, x, horizontal_offset, y, depth, tm, ATAN2(y, x-B/2),
         tp, ATAN2(y, x+B/2),
         sy, 1/PI()*(tp-tm+SIN(tp-tm)*COS(tp+tm)),
         sx, 1/PI()*(tp-tm-SIN(tp-tm)*COS(tp+tm)),
@@ -524,10 +522,9 @@ elastic_stripload = LAMBDA(B, x, y,
         HSTACK("Stress sy,sx and sxy", sy, sx, sxy)
     ));
 
-/** Stress ratios {sy, sx, sxy} under a triangular strip load. Inputs: B loaded width, x offset, y depth. Multiply by the maximum pressure. */
-elastic_triangle = LAMBDA(B, x, y,
-    LET(
-        a, ATAN(x/y)+ATAN((B-x)/y),
+/** Stress ratios {sy, sx, sxy} under a triangular strip load. Inputs: loaded_width B, horizontal_offset x, depth y. Multiply by the maximum pressure. */
+elastic_triangle = LAMBDA(loaded_width, horizontal_offset, depth,
+    LET(B, loaded_width, x, horizontal_offset, y, depth, a, ATAN(x/y)+ATAN((B-x)/y),
         rValue, x^2+y^2,
         D, rValue+B^2-2*B*x,
         sy, (x*a+y*(1-(rValue-B*x)/D))/B/PI(),
@@ -874,10 +871,9 @@ circle = LAMBDA(pt, rValue, [ta_], [tb_], [n_],
         VSTACK(header, X)
     ));
 
-/** LCPC CPT pile parameters {category, kc, β, qs max (MPa)}. Inputs: qc (MPa), soil (clay, silt, sand, gravel, chalk), pile (drilled, cast, steel, concrete). */
-classify_CPT_LCPC = LAMBDA(qc, soil, pile,
-    LET(
-        soils, {"clay", "silt", "sand", "gravel", "chalk"},
+/** LCPC CPT pile parameters {category, kc, β, qs max (MPa)}. Inputs: cone_resistance qc (MPa), soil_type (clay, silt, sand, gravel, chalk), pile_type (drilled, cast, steel, concrete). */
+classify_CPT_LCPC = LAMBDA(cone_resistance, soil_type, pile_type,
+    LET(soil, soil_type, pile, pile_type, qc, cone_resistance, soils, {"clay", "silt", "sand", "gravel", "chalk"},
         s, IFERROR(XMATCH(LOWER(soil), soils, 1), 0),
         piles, {"drilled", "cast", "steel", "concrete"},
         k, IFERROR(XMATCH(LOWER(pile), piles, 1), 0),
@@ -892,10 +888,9 @@ classify_CPT_LCPC = LAMBDA(qc, soil, pile,
         HSTACK(INDEX(type, j), kc, beta, qmax)
     ));
 
-/** LCPC pressuremeter pile parameters {kp, shaft-friction curve number}. Inputs: pl limit pressure (MPa), soil (clay … rock), pile installation type. */
-classify_PMT_LCPC = LAMBDA(pl, soil, pile,
-    LET(
-        soils, {"clay", "silt", "sand", "gravel", "chalk", "marl", "rock"},
+/** LCPC pressuremeter pile parameters {kp, shaft-friction curve number}. Inputs: limit_pressure pl (MPa), soil_type (clay … rock), pile_type (installation type). */
+classify_PMT_LCPC = LAMBDA(limit_pressure, soil_type, pile_type,
+    LET(soil, soil_type, pile, pile_type, pl, limit_pressure, soils, {"clay", "silt", "sand", "gravel", "chalk", "marl", "rock"},
         s, IFERROR(XMATCH(LOWER(soil), soils, 1), 0),
         piles, {"dry", "mud", "temporary", "permanent", "pier", "steel", "concrete", "moulded", "coated", "low", "high"},
         k, IFERROR(XMATCH(LOWER(pile), piles, 1), 0),

@@ -2,7 +2,7 @@
 # One name per line, exactly as in library/geoXL.txt. Functions they call are added automatically.
 # Raise the version whenever this list changes or a listed function (or one it calls) changes;
 # the build refuses to overwrite a published geolabXL snapshot with different content.
-version: 0.20
+version: 0.21
 date: 2026-11-28
 
 # Water content, specific gravity and water properties
@@ -31,7 +31,7 @@ classify_ASTM2487
 ASTM_tree_chart
 classify_USC
 classify_AASHTO
-classify_Plasticity
+classify_plasticity
 
 # Unit weight and compaction (Part 3)
 soil_weight_volume
