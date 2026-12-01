@@ -14,7 +14,7 @@ The textbook explains the teaching workbooks.
 
 The updater reads `docs/library/current.json` and verifies the version and
 SHA256 of its published library snapshot. It does not fetch the development
-Gist. Current published version: 0.50 (2026-11-28); earlier snapshots are kept under `docs/library/releases/`, and a frozen copy of each release page under `docs/releases/`. Native Excel
+Gist. Current published version: 0.51 (2026-11-30); earlier snapshots are kept under `docs/library/releases/`, and a frozen copy of each release page under `docs/releases/`. Native Excel
 numerical and iterative-tool release validation remains pending.
 
 Development tools, candidate testing and future release approval are maintained
@@ -36,6 +36,8 @@ Version 0.23 removes `bearing_inclinationFactors`; `bearing_capacity_inclined(..
 Version 0.24 adds nine mse_ functions for mechanically stabilized earth walls: earth pressure coefficient Kr (Rankine, AASHTO/FHWA simplified, coherent gravity), active zone (Rankine or bilinear), pullout factor F*, internal and external stability tables for ASD or LRFD, chart data, and a result reader. No existing function changed.
 
 Version 0.25 adds 13 soil-laboratory functions and the separate laboratory page geolabXL 0.1. No existing function changed.
+
+Version 0.51 adds pile_shaft_Fellenius_factor(friction_angle, soil_type) and pile_tip_Fellenius_factor(friction_angle, soil_type), the Fellenius (2014) shaft coefficient β and toe coefficient Nt for clay, silt, sand and gravel; pile_capacity_Fellenius now calls them (same results for those four soil names; an unknown soil type still contributes 0). New layer_value(depths, layer_tops, layer_values) returns the value (name or number) of the layer whose top is at or above each depth. total_stress_profile becomes soil_total_stress_profile (the updater rewrites workbook calls), and the geostatic functions take explicit argument names (depths, elevations, water_table_depth, water_unit_weight); results are unchanged.
 
 Version 0.50 adds gravity([units]), the one value of g used by the library (9.81 m/s², "cm" 981 cm/s², "ft" 32.2 ft/s²); unit_weight_water takes the same optional units ("ft" gives 62.4 lb/ft³). step_profile(x_values, y_values, [step_position]) replaces stepProfile, SPT_stepProfile, PMT_staircase (step_position 0.5, the default) and Step_table (step_position 1, without its stray first row); the updater rewrites the old calls, adding the 1 to Step_table calls. polygon_centroidArea is retired in favour of polygon_area_centroid, and polygon_weightMoment becomes polygon_weight_moment. In the function reference, the laboratory functions are listed under Soil laboratory tests. geolabXL 0.24 is rebuilt from it.
 

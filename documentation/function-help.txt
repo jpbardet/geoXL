@@ -414,8 +414,8 @@ returns: Two columns {x, y} for a scatter chart, vectors separated by #N/A rows.
 
 [water_pressure]
 depth: Depth below the ground surface (m)
-waterTableDepth: Depth of the water table below the ground surface (m)
-unitWeight: Unit weight of water, optional, default 9.81 kN/m³
+water_table_depth: Depth of the water table below the ground surface (m)
+water_unit_weight: Unit weight of water, optional, default unit_weight_water() = 9.81 kN/m³
 returns: Pore water pressure u (kPa); 0 above the water table.
 
 [circle]
@@ -560,6 +560,12 @@ pile_length: Pile length (m, or ft if in_feet is supplied)
 in_feet: Optional: any value means pile_length is in feet
 returns: Lambda coefficient.
 notes: 0.45 replaces the earlier correlation with a power-law fit to 45 field points (Axial_Piles_2024, sheet lambda).
+
+[pile_tip_Fellenius_factor]
+friction_angle: Friction angle φ' (degrees), single value or column
+soil_type: "clay", "silt", "sand" or "gravel" (case and surrounding spaces ignored), single value or column
+returns: Toe coefficient Nt (Fellenius 2014) for each row: qt = Nt σ'v.
+notes: Linear in φ' between the soil's limits (clay 3-30, silt 20-40, sand 30-150, gravel 60-300), constant outside them; #N/A for an unknown soil type.
 
 [pile_tip_Meyerhof]
 atmospheric_pressure: Atmospheric pressure (kPa)
@@ -754,7 +760,7 @@ perimeter: Pile perimeter (m)
 pile_length: Pile length (m)
 top_depth: Depth of the pile top (m), optional, default 0
 returns: Labelled column {ultimate; shaft; tip} (kN).
-notes: Depths outside the table give #N/A.
+notes: Depths outside the table give #N/A. β from pile_shaft_Fellenius_factor and Nt from pile_tip_Fellenius_factor; an unknown soil type contributes 0.
 
 [pile_capacity_PMT_LCPC]
 pmt_table: Table {depth (m), pl (MPa), σv, soil}
@@ -771,6 +777,12 @@ pile_length: Pile length (m, or ft if in_feet is supplied)
 in_feet: Optional: any value means lengths are in feet
 returns: Labelled table: shaft capacity, λ, average Su and σ'v.
 notes: λ comes from pile_shaft_lambda_factor (power-law fit, 0.45); earlier versions used 0.091 + 23.37 (L_ft + 27.05)^-1.227.
+
+[pile_shaft_Fellenius_factor]
+friction_angle: Friction angle φ' (degrees), single value or column
+soil_type: "clay", "silt", "sand" or "gravel" (case and surrounding spaces ignored), single value or column
+returns: Shaft coefficient β (Fellenius 2014) for each row.
+notes: Linear in φ' between the soil's limits (clay 25-30°, silt 28-34°, sand 32-40°, gravel 35-45°), constant outside them; #N/A for an unknown soil type.
 
 [pile_shaft_PMT]
 limit_pressure: Limit pressure pl (MPa); accepts a column
@@ -1967,10 +1979,17 @@ y: y coordinate (first, unlike ATAN2)
 x: x coordinate
 returns: Angle in degrees, between -180 and 180.
 
+[layer_value]
+depths: Column of depths (any length unit)
+layer_tops: Depth of the top of each layer (same unit), in any order
+layer_values: Value of each layer: a name (e.g. "sand") or a number (e.g. unit weight)
+returns: Column with the value of the layer containing each depth.
+notes: A depth equal to a layer top belongs to that layer; depths above the first top give #N/A.
+
 [soil_property]
 properties: Soil property table
 key: Property name
-depth: Column of depths
+depths: Column of depths
 returns: Column of the property at each depth.
 notes: At a repeated depth (a layer boundary listed twice) the first value comes from the layer above.
 
@@ -1984,7 +2003,7 @@ key: Property name, e.g. "depth_top"
 returns: Column of the property, one value per layer.
 
 [soil_vertical_stress_profile]
-depth: Column of depths
+depths: Column of depths
 properties: Soil property table with depth_top, bulk_unit_weight and optionally saturated_unit_weight
 water_table: Depth of the water table
 surcharge: Surcharge at the ground surface
@@ -1994,7 +2013,7 @@ returns: Three columns {total vertical stress, pore pressure, effective vertical
 notes: Uses bulk_unit_weight below the water table when saturated_unit_weight is missing; #N/A where a unit weight is missing.
 
 [soil_stress_profile]
-depth: Column of depths
+depths: Column of depths
 properties: Soil property table (Ka, Kp, K0 and cohesion as needed)
 state: Optional "rest" (default), "active" or "passive"
 water_table: Optional depth of the water table; default below the profile
@@ -2004,16 +2023,16 @@ ground_surface: Optional depth of the ground surface
 returns: Labelled table {sigma_v total, u, sigma_v' effective, sigma_h' effective, sigma_h total}.
 
 [depth_doubled]
-depth: Column of depths
+depths: Column of depths
 returns: Sorted column with every interior depth repeated.
 
 [depth_from_elevation]
-elevation: Column of elevations
+elevations: Column of elevations
 reference_elevation: Optional reference elevation; default the first elevation
 returns: Column of depths below the reference.
 
-[total_stress_profile]
-depth: Column of depths, increasing (a depth may repeat)
+[soil_total_stress_profile]
+depths: Column of depths, increasing (a depth may repeat)
 unit_weight: Column of unit weights, one per depth
 surcharge: Optional surcharge at the first depth; default 0
 returns: Column of total vertical stresses.

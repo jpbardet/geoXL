@@ -1,4 +1,4 @@
-// GeoEXCEL version 0.50 — complete consolidated named-LAMBDA library (documented)
+// GeoEXCEL version 0.51 — complete consolidated named-LAMBDA library (documented)
 // Module name: GeoEXCEL
 // Paste this entire file into the GeoEXCEL module in Excel Labs.
 // Local names use underscores. Worksheet example: =GeoEXCEL.water_pressure(3, 2)
@@ -114,7 +114,7 @@
 // 0.44 (2026-11-23): clean-up: removed 21 functions that no course workbook calls, directly or through another function,
 //                    and that geolabXL does not use: beam, bearing_Nq, bearing_terms, CPT_Olsen_layers, CPT_Olsen_SCN, CPT_Robertson_layers, CPT_Robertson_SBT, CPT_stepProfile, distance_point_polyline, elastic_lineload_horizontal, elastic_stripload_xy, intersection_polygon_line_slope, intersection_spiral_segment, min_by_row, minimum, pile_capacity_SPT_Meyerhof, PMT_pile_shaftFriction, Polygon_inside, settlement_Schmertman_factor, slope_circle_polyline_cohesive, SPT_frictionAngle.
 // 0.45 (2026-11-28): functions from the course workbooks added: stress_principal, stress_normal_shear, atan2d;
-//                    geostatic soil_* family, total_stress_profile, depth_doubled, depth_from_elevation; eight sheetpile_*
+//                    geostatic soil_* family, soil_total_stress_profile, depth_doubled, depth_from_elevation; eight sheetpile_*
 //                    functions and maximum_amplitude; reliability functions (block_*, hlrf_step, lognormal_*, beta_lognormal,
 //                    phi_fit, phi_calibration); strain_element, strain_face_element, strain_vector_plot; stress_Mohr_Coulomb;
 //                    min_by_row, max_by_row, average_between, map_rows, rectangle_points, wall_plot_data.
@@ -175,9 +175,17 @@
 //                    row of Step_table (INDEX(y, 0)) is gone, the table keeps 2n rows. polygon_centroidArea (alias)
 //                    -> polygon_area_centroid; polygon_weightMoment -> polygon_weight_moment(polygon, unit_weight,
 //                    point).
+// 0.51 (2026-11-30): total_stress_profile -> soil_total_stress_profile (the updater rewrites workbook calls).
+//                    Geostatic arguments: depth -> depths (columns), elevation -> elevations; water_pressure
+//                    (waterTableDepth, unitWeight -> water_table_depth, water_unit_weight). Same results.
+//                    Piles: new pile_shaft_Fellenius_factor(friction_angle, soil_type) (β) and pile_tip_Fellenius_factor
+//                    (Nt), Fellenius (2014) tables, #N/A for an unknown soil type; pile_capacity_Fellenius now calls them
+//                    (exact soil-name match, case and spaces ignored; unknown soil still contributes 0). Same results for
+//                    "clay", "silt", "sand", "gravel". New layer_value(depths, layer_tops, layer_values): value of the layer
+//                    whose top is at or above each depth (a depth on a top belongs to that layer).
 
 /** Library version and release date, as text. Use =GeoEXCEL.version() to check which version is installed. */
-version = LAMBDA("GeoEXCEL 0.50 (2026-11-28)");
+version = LAMBDA("GeoEXCEL 0.51 (2026-11-30)");
 
 /** Angle in degrees of the point (x, y), like ATAN2 but with y first. */
 atan2d = LAMBDA(y,x,DEGREES(ATAN2(x,y)));
@@ -429,10 +437,10 @@ cutline = LAMBDA(Xarray, Yarray, slope, intercept,
     ));
 
 /** Depths with every interior depth repeated, so profiles can jump at layer boundaries. */
-depth_doubled = LAMBDA(depth,     SORT(VSTACK(depth, DROP(DROP(depth, 1), -1))));
+depth_doubled = LAMBDA(depths,     LET(depth, depths, SORT(VSTACK(depth, DROP(DROP(depth, 1), -1)))));
 
 /** Depth below a reference elevation (default: the first elevation) for each elevation. */
-depth_from_elevation = LAMBDA(elevation,[reference_elevation],     LET(top, IF(ISOMITTED(reference_elevation), INDEX(elevation, 1), reference_elevation),         top - elevation));
+depth_from_elevation = LAMBDA(elevations,[reference_elevation],     LET(elevation, elevations, top, IF(ISOMITTED(reference_elevation), INDEX(elevation, 1), reference_elevation),         top - elevation));
 
 /** Normalized radius r/z of a circular load giving the vertical stress ratio stress_ratio s = Δσz/q (0 ≤ s < 1). Used to build influence charts. */
 elastic_circular_radius = LAMBDA(stress_ratio, LET(s, stress_ratio, SQRT(1/(1-s)^(2/3)-1)));
@@ -730,13 +738,17 @@ soil_column = LAMBDA(properties,key,LET(layers,soil_layers(properties),DROP(CHOO
 soil_layers = LAMBDA(properties,LET(by_columns,SUM(--ISTEXT(TAKE(properties,,1)))>SUM(--ISTEXT(TAKE(properties,1))),layer_rows,IF(by_columns,COLUMNS(properties),ROWS(properties)),key_columns,IF(by_columns,ROWS(properties),COLUMNS(properties)),MAKEARRAY(layer_rows,key_columns,LAMBDA(layer,item,IF(by_columns,INDEX(properties,item,layer),INDEX(properties,layer,item))))));
 
 /** Value of a soil property (key) at each depth, from the layer containing it; at a repeated depth the first value is the layer above. */
-soil_property = LAMBDA(properties,key,depth,LET(tops,soil_column(properties,"depth_top"),pair,IF(ROWS(depth)>1,VSTACK(DROP(depth,1),-1)=depth,FALSE),XLOOKUP(IF(pair,depth-0.000000001,depth),tops,soil_column(properties,key),,-1)));
+soil_property = LAMBDA(properties,key,depths,LET(depth, depths, tops,soil_column(properties,"depth_top"),pair,IF(ROWS(depth)>1,VSTACK(DROP(depth,1),-1)=depth,FALSE),XLOOKUP(IF(pair,depth-0.000000001,depth),tops,soil_column(properties,key),,-1)));
+
+/** Value (name or number) of the layer containing each depth, from layer tops (any length unit) and layer values. A depth on a layer top belongs to that layer. #N/A above the first top. */
+layer_value = LAMBDA(depths, layer_tops, layer_values,
+    XLOOKUP(depths, TOCOL(layer_tops), TOCOL(layer_values), NA(), -1));
 
 /** Vertical and horizontal stresses at each depth (labelled table): total and effective vertical stress, pore pressure, effective and total horizontal stress at rest, active or passive. */
-soil_stress_profile = LAMBDA(depth,properties,[state],[water_table],[surcharge],[water_unit_weight],[ground_surface],     LET(mode, IF(ISOMITTED(state), "rest", LOWER(state)),         wt, IF(ISOMITTED(water_table), MAX(depth) + 1, water_table),         q, IF(ISOMITTED(surcharge), 0, surcharge),         gw, IF(ISOMITTED(water_unit_weight), unit_weight_water(), water_unit_weight),         gs, IF(ISOMITTED(ground_surface), FALSE, ground_surface),         vertical, soil_vertical_stress_profile(depth, properties, wt, q, gw, gs),         sv, CHOOSECOLS(vertical, 1),         u, CHOOSECOLS(vertical, 2),         svp, CHOOSECOLS(vertical, 3),         k_value, soil_property(properties, SWITCH(mode, "active", "Ka", "passive", "Kp", "K0"), depth),         k, IF(k_value > 0, k_value, NA()),         sign, SWITCH(mode, "active", -1, "passive", 1, 0),         coh, IF(sign = 0, 0, 0 + soil_property(properties, "cohesion", depth)),         sh_raw, k * svp + sign * 2 * coh * SQRT(k),         sh, IF((sign < 0) * (sh_raw < 0), 0, sh_raw),         VSTACK({"σv total","u","σv' effective","σh' effective","σh total"}, HSTACK(sv, u, svp, sh, sh + u))));
+soil_stress_profile = LAMBDA(depths,properties,[state],[water_table],[surcharge],[water_unit_weight],[ground_surface],     LET(depth, depths, mode, IF(ISOMITTED(state), "rest", LOWER(state)),         wt, IF(ISOMITTED(water_table), MAX(depth) + 1, water_table),         q, IF(ISOMITTED(surcharge), 0, surcharge),         gw, IF(ISOMITTED(water_unit_weight), unit_weight_water(), water_unit_weight),         gs, IF(ISOMITTED(ground_surface), FALSE, ground_surface),         vertical, soil_vertical_stress_profile(depth, properties, wt, q, gw, gs),         sv, CHOOSECOLS(vertical, 1),         u, CHOOSECOLS(vertical, 2),         svp, CHOOSECOLS(vertical, 3),         k_value, soil_property(properties, SWITCH(mode, "active", "Ka", "passive", "Kp", "K0"), depth),         k, IF(k_value > 0, k_value, NA()),         sign, SWITCH(mode, "active", -1, "passive", 1, 0),         coh, IF(sign = 0, 0, 0 + soil_property(properties, "cohesion", depth)),         sh_raw, k * svp + sign * 2 * coh * SQRT(k),         sh, IF((sign < 0) * (sh_raw < 0), 0, sh_raw),         VSTACK({"σv total","u","σv' effective","σh' effective","σh total"}, HSTACK(sv, u, svp, sh, sh + u))));
 
 /** Total vertical stress, pore pressure and effective vertical stress at each depth, from a soil property table, water table and surcharge. */
-soil_vertical_stress_profile = LAMBDA(depth,properties,water_table,surcharge,water_unit_weight,ground_surface,     LET(column_of, LAMBDA(key, 0 + soil_column(properties, key)),         tops, column_of("depth_top"),         z, depth,         wt, water_table,         surface, IF(ISNUMBER(ground_surface), ground_surface, MIN(tops)),         bottoms, DROP(VSTACK(tops, MAX(z) + 1), 1),         g_dry, column_of("bulk_unit_weight"),         g_wet, IFERROR(column_of("saturated_unit_weight"), g_dry),         top_row, IF(TOROW(tops) < surface, surface, TOROW(tops)),         bottom_row, TOROW(bottoms),         dry_bottom, IF(bottom_row < wt, bottom_row, wt),         dry_limit, IF(z < dry_bottom, z, dry_bottom),         dry, IF(dry_limit > top_row, dry_limit - top_row, 0),         wet_top, IF(top_row > wt, top_row, wt),         wet_limit, IF(z < bottom_row, z, bottom_row),         wet, IF(wet_limit > wet_top, wet_limit - wet_top, 0),         missing, MMULT((dry > 0) * (TOROW(g_dry) <= 0) + (wet > 0) * (TOROW(g_wet) <= 0), SEQUENCE(ROWS(tops), 1, 1, 0)) > 0,         sv, IF(missing, NA(), surcharge + MMULT(dry, g_dry) + MMULT(wet, g_wet)),         u, IF(z > wt, water_unit_weight * (z - wt), 0),         HSTACK(sv, u, sv - u)));
+soil_vertical_stress_profile = LAMBDA(depths,properties,water_table,surcharge,water_unit_weight,ground_surface,     LET(depth, depths, column_of, LAMBDA(key, 0 + soil_column(properties, key)),         tops, column_of("depth_top"),         z, depth,         wt, water_table,         surface, IF(ISNUMBER(ground_surface), ground_surface, MIN(tops)),         bottoms, DROP(VSTACK(tops, MAX(z) + 1), 1),         g_dry, column_of("bulk_unit_weight"),         g_wet, IFERROR(column_of("saturated_unit_weight"), g_dry),         top_row, IF(TOROW(tops) < surface, surface, TOROW(tops)),         bottom_row, TOROW(bottoms),         dry_bottom, IF(bottom_row < wt, bottom_row, wt),         dry_limit, IF(z < dry_bottom, z, dry_bottom),         dry, IF(dry_limit > top_row, dry_limit - top_row, 0),         wet_top, IF(top_row > wt, top_row, wt),         wet_limit, IF(z < bottom_row, z, bottom_row),         wet, IF(wet_limit > wet_top, wet_limit - wet_top, 0),         missing, MMULT((dry > 0) * (TOROW(g_dry) <= 0) + (wet > 0) * (TOROW(g_wet) <= 0), SEQUENCE(ROWS(tops), 1, 1, 0)) > 0,         sv, IF(missing, NA(), surcharge + MMULT(dry, g_dry) + MMULT(wet, g_wet)),         u, IF(z > wt, water_unit_weight * (z - wt), 0),         HSTACK(sv, u, sv - u)));
 
 /** Allowable bearing pressure from SPT N averaged between D and D + B. Inputs: depths z, blow_counts N (columns, or a single N), footing_width B, footing_depth D (m), author: bowles, meyerhof, terzaghi. */
 SPT_bearing = LAMBDA(depths, blow_counts, footing_width, footing_depth, author,
@@ -831,7 +843,7 @@ stress_normal_shear = LAMBDA(stress_matrix,surface_orientation,LET(a,surface_ori
 stress_principal = LAMBDA(stress_matrix,LET(sx,INDEX(stress_matrix,1,1),sy,INDEX(stress_matrix,2,2),txy,INDEX(stress_matrix,1,2),cm,(sx+sy)/2,rd,SQRT(((sx-sy)/2)^2+txy^2),nrm,IFERROR(atan2d(2*txy,sx-sy)/2,0)+{0;90},VSTACK({"","Principal stress","Normal orientation (deg)","Surface orientation (deg)"},HSTACK({"Major principal stress";"Minor principal stress"},cm+{1;-1}*rd,90-MOD(90-nrm,180),90-MOD(-nrm,180)))));
 
 /** Total vertical stress at each depth of a table (depth increasing, a depth may repeat); each interval uses the unit weight of the row above it. */
-total_stress_profile = LAMBDA(depth,unit_weight,[surcharge],LET(q,IF(ISOMITTED(surcharge),0,surcharge),dz,depth-VSTACK(TAKE(depth,1),DROP(depth,-1)),q+SCAN(0,VSTACK(0,DROP(unit_weight,-1))*dz,LAMBDA(a,v,a+v))));
+soil_total_stress_profile = LAMBDA(depths,unit_weight,[surcharge],LET(depth, depths, q,IF(ISOMITTED(surcharge),0,surcharge),dz,depth-VSTACK(TAKE(depth,1),DROP(depth,-1)),q+SCAN(0,VSTACK(0,DROP(unit_weight,-1))*dz,LAMBDA(a,v,a+v))));
 
 /** Results table of a triaxial test {axial strain %; second column; q; t = q/2; s'; t/s'} trimmed to the data, from q and s' - t. */
 triaxial_table = LAMBDA(strain_a, second_column, q_dev, s_minus_t, ref, LET(t_dev, q_dev/2, s_eff, s_minus_t+t_dev, trim_rows(HSTACK(strain_a, second_column, q_dev, t_dev, s_eff, t_dev/s_eff), ref)));
@@ -876,10 +888,9 @@ vector_line = LAMBDA(ptA, ptB, sigA, sigB, M, s,
         DROP(SORT(all, 3), , -1)
     ));
 
-/** Hydrostatic pore pressure at depth below the water table (0 above it). Optional unitWeight, default 9.81 kN/m³. */
-water_pressure = LAMBDA(depth, waterTableDepth, [unitWeight],
-    LET(
-        gw, IF(ISOMITTED(unitWeight), unit_weight_water(), unitWeight),
+/** Hydrostatic pore pressure at depth below the water_table_depth (0 above it). Optional water_unit_weight, default unit_weight_water() = 9.81 kN/m³. */
+water_pressure = LAMBDA(depth, water_table_depth, [water_unit_weight],
+    LET(waterTableDepth, water_table_depth, gw, IF(ISOMITTED(water_unit_weight), unit_weight_water(), water_unit_weight),
         IF(depth>=waterTableDepth, gw*(depth-waterTableDepth), 0)
     ));
 
@@ -1612,7 +1623,31 @@ pile_capacity_CPT_LCPC = LAMBDA(cpt_table, tip_area, perimeter, pile_length, pil
 
 // Sources: Axial_Piles_2024.xlsx
 
-/** Fellenius β-method pile capacity: {ultimate; shaft; tip}. Inputs: soil_table (z, φ, σ'v, soil), tip_area A, perimeter p, pile_length L, optional top_depth. */
+/** Fellenius (2014) shaft coefficient β for each row: linear in friction_angle φ' (deg) between the soil's limits, constant outside. soil_type: clay 0.15-0.35 (25-30°), silt 0.25-0.5 (28-34°), sand 0.3-0.9 (32-40°), gravel 0.35-0.8 (35-45°). Unknown: #N/A. */
+pile_shaft_Fellenius_factor = LAMBDA(friction_angle, soil_type,
+    LET(phi, friction_angle,
+        s, IFERROR(XMATCH(LOWER(TRIM(soil_type)), {"clay", "silt", "sand", "gravel"}), 0),
+        IFS(s=1, interpolate(phi, {0, 25, 30, 50}, {0.15, 0.15, 0.35, 0.35}),
+            s=2, interpolate(phi, {0, 28, 34, 50}, {0.25, 0.25, 0.5, 0.5}),
+            s=3, interpolate(phi, {0, 32, 40, 50}, {0.3, 0.3, 0.9, 0.9}),
+            s=4, interpolate(phi, {0, 35, 45, 50}, {0.35, 0.35, 0.8, 0.8}),
+            TRUE, NA())
+    ));
+
+/** Fellenius (2014) toe coefficient Nt for each row: linear in friction_angle φ' (deg) between the soil's limits, constant outside. soil_type: clay 3-30 (25-30°), silt 20-40 (28-34°), sand 30-150 (32-40°), gravel 60-300 (35-45°). Unknown type: #N/A. */
+pile_tip_Fellenius_factor = LAMBDA(friction_angle, soil_type,
+    LET(phi, friction_angle,
+        s, IFERROR(XMATCH(LOWER(TRIM(soil_type)), {"clay", "silt", "sand", "gravel"}), 0),
+        IFS(s=1, interpolate(phi, {0, 25, 30, 50}, {3, 3, 30, 30}),
+            s=2, interpolate(phi, {0, 28, 34, 50}, {20, 20, 40, 40}),
+            s=3, interpolate(phi, {0, 32, 40, 50}, {30, 30, 150, 150}),
+            s=4, interpolate(phi, {0, 35, 45, 50}, {60, 60, 300, 300}),
+            TRUE, NA())
+    ));
+
+// Sources: Axial_Piles_2024.xlsx
+
+/** Fellenius β-method pile capacity: {ultimate; shaft; tip}. Inputs: soil_table (z, φ, σ'v, soil), tip_area A, perimeter p, pile_length L, optional top_depth. β from pile_shaft_Fellenius_factor, Nt from pile_tip_Fellenius_factor. */
 pile_capacity_Fellenius = LAMBDA(soil_table, tip_area, perimeter, pile_length, [top_depth],
     LET(z_phi_sv_soil, soil_table, a, tip_area, p, perimeter, L, pile_length, z_, CHOOSECOLS(z_phi_sv_soil, 1),
         phi_, CHOOSECOLS(z_phi_sv_soil, 2),
@@ -1624,10 +1659,8 @@ pile_capacity_Fellenius = LAMBDA(soil_table, tip_area, perimeter, pile_length, [
         soil, XLOOKUP(z, z_, soil_, "", -1),
         phi, Interpolate(z, z_, phi_),
         sv, Interpolate(z, z_, sv_),
-        soils, {"clay", "silt", "sand", "gravel"},
-        s, IFERROR(XMATCH(LOWER(soil), soils, 1), 0),
-        beta, IFS(s=1, Interpolate(phi, {0, 25, 30, 50}, {0.15, 0.15, 0.35, 0.35}), s=2, Interpolate(phi, {0, 28, 34, 50}, {0.25, 0.25, 0.5, 0.5}), s=3, Interpolate(phi, {0, 32, 40, 50}, {0.3, 0.3, 0.9, 0.9}), s=4, Interpolate(phi, {0, 35, 45, 50}, {0.35, 0.35, 0.8, 0.8}), TRUE, 0),
-        Ns, IFS(s=1, Interpolate(phi, {0, 25, 30, 50}, {3, 3, 30, 30}), s=2, Interpolate(phi, {0, 28, 34, 50}, {20, 20, 40, 40}), s=3, Interpolate(phi, {0, 32, 40, 50}, {30, 30, 150, 150}), s=4, Interpolate(phi, {0, 35, 45, 50}, {60, 60, 300, 300}), TRUE, 0),
+        beta, IFERROR(pile_shaft_Fellenius_factor(phi, soil), 0),
+        Ns, IFERROR(pile_tip_Fellenius_factor(phi, soil), 0),
         Nt, Interpolate(Dt, z, Ns),
         svt, Interpolate(Dt, z, sv),
         Qt, Nt*svt*a,
