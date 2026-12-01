@@ -254,7 +254,8 @@ const RENAMED_FUNCTIONS={stress_forcemoment:'stress_force_moment',stress_mohrcir
   lateralpile_profile:'lateral_pile_profile',lateralpile_soil_resistance:'lateral_pile_soil_resistance',
   pile_sidefriction_alpha:'pile_shaft_alpha_factor',pile_sidefriction_lambda:'pile_shaft_lambda_factor',
   stepprofile:'step_profile',spt_stepprofile:'step_profile',pmt_staircase:'step_profile',step_table:'step_profile',
-  polygon_centroidarea:'polygon_area_centroid',polygon_weightmoment:'polygon_weight_moment'};
+  polygon_centroidarea:'polygon_area_centroid',polygon_weightmoment:'polygon_weight_moment',
+  total_stress_profile:'soil_total_stress_profile'};
 // Calls to an old name that need an extra argument once renamed: old name -> {argument count: text appended}.
 // Step_table(x, y) becomes step_profile(x, y, 1) (steps at the next x).
 const APPEND_ARGUMENTS={step_table:{2:'1'}};
