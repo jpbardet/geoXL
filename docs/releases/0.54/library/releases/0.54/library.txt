@@ -200,7 +200,8 @@
 //                    bearing_capacity_inclined_input removed; call bearing_capacity and bearing_capacity_inclined directly.
 //                    Vertical stress: soil_vertical_stress is the one level-ground function {σv, u, σv'} from the soil
 //                    block; soil_vertical_total_stress and soil_total_stress_profile removed; vertical_effective_stress
-//                    reads soil_vertical_stress.
+//                    reads soil_vertical_stress. sheetpile_cantilever_design and sheetpile_cantilever_design_input
+//                    removed (no workbook calls them).
 
 /** Value of a block by its key: the row (keys down) or the column (keys across) of that key, with the default for blank cells. fields: the table of the block, from its _input function with output "fields". [default] overrides the table default. */
 field_value = LAMBDA(block, fields, key, [default],
@@ -2823,24 +2824,6 @@ sheetpile_anchored_design_input = LAMBDA([system],
 
 /** Net lateral pressure on an anchored sheet pile (free earth support), uniform soil: {depth, net pressure}, positive toward the excavation; passive divided by FSp. */
 sheetpile_anchored_pressure = LAMBDA(excavation_depth,unit_weight,friction_angle,cohesion,passive_safety_factor,toe_depth,LET(H,excavation_depth,g,unit_weight,coh,cohesion,FSp,passive_safety_factor,zt,toe_depth,Ka,Rankine_Ka(friction_angle),Kp,Rankine_Kp(friction_angle),active,LAMBDA(sv,Ka*sv-2*coh*SQRT(Ka)),passive,LAMBDA(sv,(Kp*sv+2*coh*SQRT(Kp))/FSp),HSTACK(VSTACK(0,H,zt),VSTACK(active(0),active(g*H),active(g*zt)-passive(g*(zt-H))))));
-
-/** Cantilever sheet pile, full method: {rotation depth; toe depth} for each column of values. values as laid out by sheetpile_cantilever_design_input; soil_layers: soil block (soil_layers_input) with Ka, Kp; blank = default. */
-sheetpile_cantilever_design = LAMBDA(values, soil_layers,
-    LET(
-        one_case, LAMBDA(cc,LET(arg,LAMBDA(i,dflt,IF(i>ROWS(cc),dflt,IF(INDEX(cc,i)="",dflt,INDEX(cc,i)))),H,INDEX(cc,1),wr,arg(2,1000000),we,arg(3,1000000),cracks,arg(4,FALSE),q,arg(5,0),units,arg(6,"SI"),gw,IF(ISNUMBER(units),units,unit_weight_water(units)),Fp,arg(7,1),fm,LAMBDA(rotation,toe,LET(p,sheetpile_pressure_profile(soil_layers,H,toe,wr,we,rotation,cracks,q,gw,Fp),pressure_force_moment(DROP(CHOOSECOLS(p,1),1),DROP(CHOOSECOLS(p,8),1),toe))),force,LAMBDA(depth,INDEX(fm(depth,depth),1)),secant,LAMBDA(pair,i,LET(a,INDEX(pair,1),b,INDEX(pair,2),fa,force(a),fb,force(b),VSTACK(b,MAX(IF(fb=fa,b,b-fb*(b-a)/(fb-fa)),1.0001*H)))),gap,INDEX(REDUCE(VSTACK(1.5*H,3*H),SEQUENCE(25),secant),2)-H,x,newton_solve2(fm,VSTACK(H+1.05*gap,H+1.2*gap),25),IF(AND(INDEX(x,1)>H,INDEX(x,2)>INDEX(x,1)),x,VSTACK(NA(),NA())))),
-        DROP(REDUCE("",SEQUENCE(COLUMNS(values)),LAMBDA(acc,k,HSTACK(acc,one_case(INDEX(values,0,k))))),,1)
-    ));
-
-/** Labels for sheetpile_cantilever_design: 7 value rows. [system]: "SI" (default) or "US". */
-sheetpile_cantilever_design_input = LAMBDA([system],
-    LET(
-        s, IF(ISOMITTED(system),"SI",UPPER(system)),
-        us, s="US",
-        ul, IF(us,"ft","m"),
-        up, IF(us,"psf","kPa"),
-        ug, IF(us,"pcf","kN/m3"),
-        IF(AND(s<>"SI",s<>"US"),"system must be SI or US",VSTACK("Excavation depth H ("&ul&") =","[Depth of the water table, retained side ("&ul&"), blank = no water] =","[Depth of the water table, excavated side ("&ul&"), blank = no water] =","[Tension cracks on the retained side (TRUE/FALSE), blank = FALSE] =","[Surcharge on the retained side q ("&up&"), blank = 0] =",IF(us,"Units: US, or γw (pcf) =","[Units: SI or US, or γw (kN/m3), blank = SI] ="),"[Factor of safety for passive resistance FSp, blank = 1] ="))
-    ));
 
 /** Net pressure on a cantilever sheet pile, uniform soil, for given rotation and toe depths: {depth, net pressure}; passive divided by FSp. */
 sheetpile_cantilever_pressure = LAMBDA(excavation_depth,unit_weight,friction_angle,cohesion,passive_safety_factor,rotation_depth,toe_depth,LET(H,excavation_depth,g,unit_weight,coh,cohesion,FSp,passive_safety_factor,zr,rotation_depth,zt,toe_depth,Ka,Rankine_Ka(friction_angle),Kp,Rankine_Kp(friction_angle),active,LAMBDA(sv,Ka*sv-2*coh*SQRT(Ka)),passive,LAMBDA(sv,(Kp*sv+2*coh*SQRT(Kp))/FSp),crack,MIN(H,2*coh/(g*SQRT(Ka))),top,MAX(0,active(g*H)),cohesive,coh>0,FILTER(HSTACK(VSTACK(0,crack,H,H,zr,zr,zt),VSTACK(0,0,top,top-passive(0),active(g*zr)-passive(g*(zr-H)),passive(g*zr)-active(g*(zr-H)),passive(g*zt)-active(g*(zt-H)))),VSTACK(TRUE,cohesive,TRUE,cohesive,TRUE,TRUE,TRUE))));

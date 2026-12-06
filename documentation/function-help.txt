@@ -1827,9 +1827,6 @@ passive_safety_factor: Factor FSp dividing the passive stresses
 toe_depth: Depth of the toe
 returns: Three rows {depth, net pressure}.
 
-[sheetpile_cantilever_design]
-returns: Column {rotation depth; toe depth; design length}, #N/A if no valid solution.
-
 [sheetpile_cantilever_pressure]
 excavation_depth: Excavation depth H
 unit_weight: Soil unit weight
@@ -2033,7 +2030,7 @@ residual: LAMBDA(x1, x2) that returns the column {f1; f2} of the two equations t
 start: Starting values {x1; x2}
 iterations: Number of Newton iterations
 returns: Column {x1; x2} after the iterations.
-notes: Derivatives by forward differences with step 1e-6 x2. Used by sheetpile_cantilever_design (40 iterations) and sheetpile_cantilever_profile_design (25 iterations) for the rotation and toe depths.
+notes: Derivatives by forward differences with step 1e-6 x2.
 
 [gravity]
 units: Optional: omitted or "m" gives m/s²; "cm" gives cm/s²; "ft" gives ft/s²
@@ -2395,10 +2392,6 @@ notes: Helper of shear_moment_profile.
 [sheetpile_anchored_design_input]
 system: Optional unit system for the labels: "SI" (default) or "US"
 returns: The 9 labels of the input block of sheetpile_anchored_design: excavation depth H, anchor depth, water table on the retained and excavated sides, tension cracks, surcharge q, units, FSp on passive resistance, and steady seepage.
-
-[sheetpile_cantilever_design_input]
-system: Optional unit system for the labels: "SI" (default) or "US"
-returns: The 7 labels of the input block of sheetpile_cantilever_design: excavation depth H, water table on the retained and excavated sides, tension cracks, surcharge q, units and FSp on passive resistance.
 
 [sheetpile_net_pressure]
 retained: The stress_profile table (with header) of the retained side, depths from the top of the wall
