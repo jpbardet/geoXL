@@ -457,33 +457,28 @@ beta_lognormal = LAMBDA(mean_R,cov_R,mean_Q,cov_Q,LN(mean_R/mean_Q*SQRT((1+cov_Q
 /** FORM (Hasofer-Lind) for the block on a plane with four lognormal variables {W, tan delta, H_G, H_Q}: {beta, direction cosines alpha, design point}. */
 block_form = LAMBDA(mean_x,cov_x,n_iter,LET(n,n_iter,zeta,SQRT(LN(1+cov_x^2)),ln_mean,LN(mean_x)-zeta^2/2,u_star,REDUCE(HSTACK(0,0,0,0),SEQUENCE(n),LAMBDA(u_k,step,hlrf_step(u_k,ln_mean,zeta))),beta,SQRT(SUMSQ(u_star)),HSTACK(beta,-u_star/beta,EXP(ln_mean+zeta*u_star))));
 
-/** Labels of an input block from its field list: name: description (unit) =, optional inputs in brackets with their default. [system]: "SI" (default) or "US". */
-block_labels = LAMBDA(fields, [system],
+/** Outputs of an input block from its table (header row, then key, description, SI unit, US unit, default; keys down). output: "labels" (key: description (unit) =), "keys", "units", "descriptions", "defaults" or "fields". system: "SI" or "US". */
+block_input = LAMBDA(fields, system, output,
     LET(
-        sys, IF(ISOMITTED(system),"SI",system),
-        name, TAKE(fields,,1),
-        description, CHOOSECOLS(fields,2),
-        unit, MAP(CHOOSECOLS(fields,3),LAMBDA(kind,unit_label(kind,sys))),
-        blank, CHOOSECOLS(fields,4),
-        label, name&": "&description&IF(unit="",""," ("&unit&")"),
-        IF(blank="",label&" =","["&label&", blank = "&blank&"] =")
+        us, UPPER(system)="US",
+        body, DROP(fields,1),
+        keys, CHOOSECOLS(body,1),
+        description, CHOOSECOLS(body,2),
+        units, CHOOSECOLS(body,IF(us,4,3)),
+        blank, CHOOSECOLS(body,5),
+        label, keys&": "&description&IF(units="",""," ("&units&")"),
+        SWITCH(LOWER(output),
+            "labels", IF(blank="",label&" =","["&label&", blank = "&blank&"] ="),
+            "keys", keys,
+            "units", units,
+            "descriptions", description,
+            "defaults", blank,
+            "fields", fields,
+            "output must be labels, keys, units, descriptions, defaults or fields")
     ));
 
 /** Monte Carlo check of the block on a plane with lognormal variables: {failures; probability of failure; beta; mean/st. dev. of ln FS}. */
 block_monte_carlo = LAMBDA(weight,cov_W,mean_tan,cov_tan,mean_HG,cov_HG,mean_HQ,cov_HQ,n_trials,n_batches,LET(count_fail,LAMBDA(batch,SUM(--(lognormal_sample(weight,cov_W,n_trials)*lognormal_sample(mean_tan,cov_tan,n_trials)<lognormal_sample(mean_HG,cov_HG,n_trials)+lognormal_sample(mean_HQ,cov_HQ,n_trials)))),failures,REDUCE(0,SEQUENCE(n_batches),LAMBDA(acc_fail,batch,acc_fail+count_fail(batch))),N_total,n_trials*n_batches,P_f,failures/N_total,resistance,lognormal_sample(weight,cov_W,n_trials)*lognormal_sample(mean_tan,cov_tan,n_trials),force,lognormal_sample(mean_HG,cov_HG,n_trials)+lognormal_sample(mean_HQ,cov_HQ,n_trials),ln_FS,LN(resistance/force),HSTACK(failures,P_f,IF(failures=0,"> "&TEXT(-NORM.S.INV(1/N_total),"0.0"),-NORM.S.INV(P_f)),AVERAGE(ln_FS)/STDEV.S(ln_FS))));
-
-/** All values (blanks skipped) on the row of the input named name, for inputs given one per layer across columns. */
-block_row = LAMBDA(values, fields, name,
-    TOROW(INDEX(values,XMATCH(name,TAKE(fields,,1)),0),1));
-
-/** Value of the input named name in a block of values whose rows follow the field list fields {name, description, unit kind, default}. Blank = [default], else the default of the list. */
-block_value = LAMBDA(values, fields, name, [default],
-    LET(
-        k, XMATCH(name,TAKE(fields,,1)),
-        fallback, IF(ISOMITTED(default),INDEX(fields,k,4),default),
-        raw, IF(k>ROWS(values),"",INDEX(values,k,1)),
-        IF(raw="",fallback,raw)
-    ));
 
 /** Block on a plane: weight needed for design equilibrium with partial factors on actions, friction and resistance. */
 block_weight = LAMBDA(H_G,H_Q,tan_delta,gamma_G,gamma_Q,gamma_M,gamma_R,LET(E_d,gamma_G*H_G+gamma_Q*H_Q,tan_d,tan_delta/gamma_M,gamma_R*E_d/tan_d));
@@ -1430,21 +1425,21 @@ mse_active_zone = LAMBDA(z, H, phi, shape,
 /** Loads of an MSE wall on its base (ASD): W, Q, F1, F2, then V, H, MR, MO about the toe, for base_stability. */
 mse_base_loads = LAMBDA(wall, soils,
     LET(
-        H, block_value(wall,mse_wall_fields,"H"),
-        L, block_value(wall,mse_wall_fields,"L"),
+        H, field_value(INDEX(wall,0,1),mse_wall_input(,"fields"),"H"),
+        L, field_value(INDEX(wall,0,1),mse_wall_input(,"fields"),"L"),
         forces, mse_external_forces(wall,soils),
         W, mse_get(forces,"Weight of reinforced block W"),
         Q, mse_get(forces,"Surcharge on block Q"),
         Fa, mse_get(forces,"Retained soil force F1"),
         Fq, mse_get(forces,"Surcharge force F2"),
-        V, W+block_value(wall,mse_wall_fields,"q resists")*Q,
+        V, W+field_value(INDEX(wall,0,1),mse_wall_input(,"fields"),"q resists")*Q,
         VSTACK(forces,HSTACK({"Vertical force V = W (+ Q if it resists) =";"Horizontal force H = F1 + F2 =";"Resisting moment MR = V L/2 =";"Overturning moment MO = F1 H/3 + F2 H/2 ="},VSTACK(V,Fa+Fq,V*L/2,Fa*H/3+Fq*H/2)))
     ));
 
 /** MSE design checks from the internal and external tables: check, value, sense, limit, result. [criteria]: FS for rupture, pullout, sliding, overturning, bearing (ASD); none = LRFD. */
 mse_checks = LAMBDA(internal, external, wall, [criteria],
     LET(
-        L, block_value(wall,mse_wall_fields,"L"),
+        L, field_value(INDEX(wall,0,1),mse_wall_input(,"fields"),"L"),
         lrfd, ISOMITTED(criteria),
         FS, IF(lrfd,{1;1;1;1;1},criteria),
         check, {"Tension ratio, minimum";"Pullout ratio, minimum";"L req, maximum";"Sliding ratio";"Overturning ratio MR/MO";"Eccentricity e";"Bearing ratio"},
@@ -1459,9 +1454,9 @@ mse_checks = LAMBDA(internal, external, wall, [criteria],
 /** Unfactored forces on the MSE block: W, Q, F1, F2 (labelled). */
 mse_external_forces = LAMBDA(wall, soils,
     LET(
-        H, block_value(wall,mse_wall_fields,"H"),
-        L, block_value(wall,mse_wall_fields,"L"),
-        q, block_value(wall,mse_wall_fields,"q"),
+        H, field_value(INDEX(wall,0,1),mse_wall_input(,"fields"),"H"),
+        L, field_value(INDEX(wall,0,1),mse_wall_input(,"fields"),"L"),
+        q, field_value(INDEX(wall,0,1),mse_wall_input(,"fields"),"q"),
         Ka, Rankine_Ka(mse_soil(soils,"retained","φ")),
         HSTACK({"Weight of reinforced block W = γ H L =";"Surcharge on block Q = q L =";"Retained soil force F1 = Ka γb H²/2 =";"Surcharge force F2 = Ka q H ="},VSTACK(mse_soil(soils,"fill","γ")*H*L,q*L,0.5*Ka*mse_soil(soils,"retained","γ")*H^2,Ka*q*H))
     ));
@@ -1506,7 +1501,7 @@ mse_external_stability = LAMBDA(H, L, gam, q, gamb, phib, phif, cf, gamf, [Df], 
 /** External stability (LRFD, CDR) from the wall and soils blocks and the [scenario] factors (none = all 1): W, Q, F1, F2, sliding, overturning, eccentricity, bearing (19 labelled rows). */
 mse_external_stability_lrfd = LAMBDA(wall, soils, [scenario],
     LET(
-        wall_value, LAMBDA(name,block_value(wall,mse_wall_fields,name)),
+        wall_value, LAMBDA(name,field_value(INDEX(wall,0,1),mse_wall_input(,"fields"),name)),
         factor, LAMBDA(name,IF(ISOMITTED(scenario),1,mse_factor(scenario,name))),
         H, wall_value("H"),
         L, wall_value("L"),
@@ -1518,7 +1513,7 @@ mse_external_stability_lrfd = LAMBDA(wall, soils, [scenario],
         Fq, mse_get(forces,"Surcharge force F2"),
         phi_f, mse_soil(soils,"foundation","φ"),
         gamma_f, mse_soil(soils,"foundation","γ"),
-        delta, block_value(wall,mse_wall_fields,"δ",phi_f),
+        delta, field_value(INDEX(wall,0,1),mse_wall_input(,"fields"),"δ",phi_f),
         V_min, factor("γEV min")*(W+wall_value("q resists")*Q_block),
         sliding_resistance, factor("φS")*V_min*tand(delta),
         sliding_force, factor("γEH")*Fa+factor("γq H")*Fq,
@@ -1536,14 +1531,11 @@ mse_external_stability_lrfd = LAMBDA(wall, soils, [scenario],
 /** Load or resistance factor name from the LRFD scenario block: γEV max, γEV min, γEH, γq H, γq V (1.75 live), φT (by [rtype] if blank), φPO, φS, φB. */
 mse_factor = LAMBDA(scenario, name, [rtype],
     LET(
-        get, LAMBDA(n,block_value(scenario,mse_factor_fields,n)),
+        get, LAMBDA(n,field_value(INDEX(scenario,0,1),mse_scenario_input(,"fields"),n)),
         live, get("surcharge")<>"dead",
         by_type, SWITCH(IF(ISOMITTED(rtype),"strip",rtype),"strip",0.75,"grid",0.65,0.9),
-        SWITCH(name,"γq H",IF(live,1.75,get("γEH")),"γq V",IF(live,1.75,get("γEV max")),"φT",block_value(scenario,mse_factor_fields,"φT",by_type),get(name))
+        SWITCH(name,"γq H",IF(live,1.75,get("γEH")),"γq V",IF(live,1.75,get("γEV max")),"φT",field_value(INDEX(scenario,0,1),mse_scenario_input(,"fields"),"φT",by_type),get(name))
     ));
-
-/** Rows of the MSE LRFD scenario block (AASHTO Strength I): name, description, unit kind, default. */
-mse_factor_fields = {"surcharge","Surcharge (live or dead)","","live";"γEV max","Load factor","",1.35;"γEV min","Load factor","",1;"γEH","Load factor","",1.5;"φT","Resistance factor, tension","","by type";"φPO","Resistance factor, pullout","",0.9;"φS","Resistance factor, sliding","",1;"φB","Resistance factor, bearing","",0.65};
 
 /** Pullout factor F* at depth z: Fstar if > 0, else AASHTO: strip min(2, 1.2 + log Cu) to tan φ at zref; grid 20·t/St to 10·t/St; geosynthetic 0.67 tan φ. */
 mse_Fstar = LAMBDA(z, phi, rtype, Fstar, Cu, zref, [tSt],
@@ -1569,8 +1561,8 @@ mse_internal_stability = LAMBDA(wall, soils, reinforcement, FS_pullout, [detail]
 /** Internal stability per level: z, T, tension ratio, L req, pullout ratio, σv; [detail] TRUE adds Sv, Kr, σH, la, F*, Le, strength. [scenario] LRFD factors; none = ASD (factors 1, [FS_pullout]). */
 mse_internal_stability_lrfd = LAMBDA(wall, soils, reinforcement, [scenario], [detail], [FS_pullout],
     LET(
-        wall_value, LAMBDA(name,block_value(wall,mse_wall_fields,name)),
-        reinf_value, LAMBDA(name,block_value(reinforcement,mse_reinforcement_fields,name)),
+        wall_value, LAMBDA(name,field_value(INDEX(wall,0,1),mse_wall_input(,"fields"),name)),
+        reinf_value, LAMBDA(name,field_value(INDEX(reinforcement,0,1),mse_reinforcement_input(,"fields"),name)),
         H, wall_value("H"),
         L, wall_value("L"),
         q, wall_value("q"),
@@ -1580,7 +1572,7 @@ mse_internal_stability_lrfd = LAMBDA(wall, soils, reinforcement, [scenario], [de
         rtype, reinf_value("type"),
         factor, LAMBDA(name,IF(ISOMITTED(scenario),1,mse_factor(scenario,name,rtype))),
         FS, IF(ISOMITTED(FS_pullout),1,FS_pullout),
-        levels, mse_levels(H,block_row(reinforcement,mse_reinforcement_fields,"Sv"),block_row(reinforcement,mse_reinforcement_fields,"R"),reinf_value("layout")),
+        levels, mse_levels(H,LET(listed,field_value(reinforcement,mse_reinforcement_input(,"fields"),"Sv"),FILTER(listed,listed<>"")),LET(listed,field_value(reinforcement,mse_reinforcement_input(,"fields"),"R"),FILTER(listed,listed<>"")),reinf_value("layout")),
         z, CHOOSECOLS(levels,1),
         Sv, CHOOSECOLS(levels,2),
         strength, factor("φT")*CHOOSECOLS(levels,3),
@@ -1673,55 +1665,78 @@ mse_reinforcement = LAMBDA(rtype, [width], [SH], [Fstar], [alpha], [Cg], [lemin]
             HSTACK(typ, w_, s_, F_, a_, c_, le_, cu_, ts_))
     ));
 
-/** Rows of the MSE reinforcement block: name, description, unit kind, default. */
-mse_reinforcement_fields = {"type","Reinforcement type (strip, grid, geosynthetic)","","strip";"Sv","Vertical spacing: one value, or one per layer from the top","length","";"R","Strength per reinforcement: one value, or one per layer from the top","force","";"SH","Horizontal spacing","length",1;"b","Reinforcement width","length",1;"F*","Pullout factor (0 = AASHTO)","",0;"Le min","Minimum anchorage length","length",0;"layout","Level layout for one Sv (0 mid-layer, 1 from base)","",0;"method","Earth-pressure method (rankine, simplified, coherent)","","rankine";"zone shape","Active zone shape (rankine, bilinear)","","from method";"q in pullout","Surcharge in pullout (1 yes, 0 no)","",1;"α","Scale effect correction","",1};
-
-/** Labels of the MSE reinforcement block, from mse_reinforcement_fields. [system]: "SI" (default) or "US". */
-mse_reinforcement_input = LAMBDA([system],
-    LET(
-        sys, IF(ISOMITTED(system),"SI",system),
-        block_labels(mse_reinforcement_fields,sys)
+/** MSE reinforcement block: table of key, description, SI unit, US unit, default. [output]: "labels" (default), "keys", "units", "descriptions", "defaults" or "fields". [system]: "SI" or "US". */
+mse_reinforcement_input = LAMBDA([system], [output],
+    block_input(
+        {"key","description","SI","US","default";
+         "type","Reinforcement type (strip, grid, geosynthetic)","","","strip";
+         "Sv","Vertical spacing: one value, or one per layer from the top","m","ft","";
+         "R","Strength per reinforcement: one value, or one per layer from the top","kN","lb","";
+         "SH","Horizontal spacing","m","ft",1;
+         "b","Reinforcement width","m","ft",1;
+         "F*","Pullout factor (0 = AASHTO)","","",0;
+         "Le min","Minimum anchorage length","m","ft",0;
+         "layout","Level layout for one Sv (0 mid-layer, 1 from base)","","",0;
+         "method","Earth-pressure method (rankine, simplified, coherent)","","","rankine";
+         "zone shape","Active zone shape (rankine, bilinear)","","","from method";
+         "q in pullout","Surcharge in pullout (1 yes, 0 no)","","",1;
+         "α","Scale effect correction","","",1},
+        IF(ISOMITTED(system),"SI",system), IF(ISOMITTED(output),"labels",output)
     ));
 
-/** Labels of the MSE LRFD scenario block, from mse_factor_fields. */
-mse_scenario_input = LAMBDA([system],
-    LET(
-        sys, IF(ISOMITTED(system),"SI",system),
-        block_labels(mse_factor_fields,sys)
+/** MSE LRFD scenario block: table of key, description, SI unit, US unit, default. [output]: "labels" (default), "keys", "units", "descriptions", "defaults" or "fields". [system]: "SI" or "US". */
+mse_scenario_input = LAMBDA([system], [output],
+    block_input(
+        {"key","description","SI","US","default";
+         "surcharge","Surcharge (live or dead)","","","live";
+         "γEV max","Load factor","","",1.35;
+         "γEV min","Load factor","","",1;
+         "γEH","Load factor","","",1.5;
+         "φT","Resistance factor, tension","","","by type";
+         "φPO","Resistance factor, pullout","","",0.9;
+         "φS","Resistance factor, sliding","","",1;
+         "φB","Resistance factor, bearing","","",0.65},
+        IF(ISOMITTED(system),"SI",system), IF(ISOMITTED(output),"labels",output)
     ));
 
 /** Property name (γ, φ, c, Cu) of a zone ("fill", "retained" or "foundation") in the MSE soils table. A blank retained value takes the fill value. */
 mse_soil = LAMBDA(soils, zone, name,
     LET(
         k, XMATCH(zone,{"fill","retained","foundation"}),
-        value, block_value(INDEX(soils,0,k),mse_soil_fields,name),
-        IF(AND(k=2,value=""),block_value(INDEX(soils,0,1),mse_soil_fields,name),value)
+        value, field_value(INDEX(soils,0,k),mse_soils_input(,"fields"),name),
+        IF(AND(k=2,value=""),field_value(INDEX(soils,0,1),mse_soils_input(,"fields"),name),value)
     ));
 
-/** Rows of the MSE soils table (columns: reinforced fill, retained, foundation): name, description, unit kind, default. */
-mse_soil_fields = {"Soil","Zones: reinforced fill, retained (blank = fill), foundation","","";"γ","Unit weight","unit weight","";"φ","Friction angle","angle","";"c","Cohesion","stress",0;"Cu","Uniformity coefficient","",4};
-
-/** Labels of the MSE soils table, from mse_soil_fields. [system]: "SI" (default) or "US". */
-mse_soils_input = LAMBDA([system],
-    LET(
-        sys, IF(ISOMITTED(system),"SI",system),
-        block_labels(mse_soil_fields,sys)
+/** MSE soils block, one column per zone (fill, retained, foundation): table of key, description, SI unit, US unit, default. [output]: "labels" (default), "keys", "units", "descriptions", "defaults" or "fields". [system]: "SI" or "US". */
+mse_soils_input = LAMBDA([system], [output],
+    block_input(
+        {"key","description","SI","US","default";
+         "Soil","Zones: reinforced fill, retained (blank = fill), foundation","","","";
+         "γ","Unit weight","kN/m3","pcf","";
+         "φ","Friction angle","deg","deg","";
+         "c","Cohesion","kPa","psf",0;
+         "Cu","Uniformity coefficient","","",4},
+        IF(ISOMITTED(system),"SI",system), IF(ISOMITTED(output),"labels",output)
     ));
 
-/** Rows of the MSE wall block: name, description, unit kind, default. The labels (mse_wall_input) and the functions (block_value) read this list. */
-mse_wall_fields = {"H","Wall height","length","";"L","Reinforcement length","length","";"q","Uniform surcharge","stress","";"Df","Embedment depth","length",0;"δ","Base friction angle","angle","φ foundation";"q resists","Surcharge on block resists (1 yes, 0 no)","",0;"system","Unit system (SI or US)","","SI"};
-
-/** Labels of the MSE wall block, from mse_wall_fields. [system]: "SI" (default) or "US". */
-mse_wall_input = LAMBDA([system],
-    LET(
-        sys, IF(ISOMITTED(system),"SI",system),
-        block_labels(mse_wall_fields,sys)
+/** MSE wall block: table of key, description, SI unit, US unit, default. [output]: "labels" (default), "keys", "units", "descriptions", "defaults" or "fields". [system]: "SI" or "US". */
+mse_wall_input = LAMBDA([system], [output],
+    block_input(
+        {"key","description","SI","US","default";
+         "H","Wall height","m","ft","";
+         "L","Reinforcement length","m","ft","";
+         "q","Uniform surcharge","kPa","psf","";
+         "Df","Embedment depth","m","ft",0;
+         "δ","Base friction angle","deg","deg","φ foundation";
+         "q resists","Surcharge on block resists (1 yes, 0 no)","","",0;
+         "system","Unit system (SI or US)","","","SI"},
+        IF(ISOMITTED(system),"SI",system), IF(ISOMITTED(output),"labels",output)
     ));
 
 /** Plot table {x, y, label} of the MSE wall from the internal and external tables (ASD base loads or LRFD) and the input blocks. [scale]: force scale. */
 mse_wall_plot = LAMBDA(internal, external, wall, soils, reinforcement, [scale],
     LET(
-        wall_value, LAMBDA(name,block_value(wall,mse_wall_fields,name)),
+        wall_value, LAMBDA(name,field_value(INDEX(wall,0,1),mse_wall_input(,"fields"),name)),
         H, wall_value("H"),
         L, wall_value("L"),
         get, LAMBDA(label,mse_get(external,label)),
@@ -1730,7 +1745,7 @@ mse_wall_plot = LAMBDA(internal, external, wall, soils, reinforcement, [scale],
         e, IF(lrfd,0,L/2-(get("Resisting moment MR")-get("Overturning moment MO"))/V),
         B_eff, IF(lrfd,get("Effective width B'"),L-2*e),
         q_base, IF(lrfd,get("Bearing pressure V/B'"),V/B_eff),
-        delta, block_value(wall,mse_wall_fields,"δ",mse_soil(soils,"foundation","φ")),
+        delta, field_value(INDEX(wall,0,1),mse_wall_input(,"fields"),"δ",mse_soil(soils,"foundation","φ")),
         R_slide, IF(lrfd,get("Sliding resistance"),V*tand(delta)),
         mse_plot_data(H,L,DROP(TAKE(internal,,1),1),mse_soil(soils,"fill","φ"),get("Weight of reinforced block W"),get("Retained soil force F1"),get("Surcharge on block Q"),get("Surcharge force F2"),R_slide,B_eff,q_base,mse_zone_shape(reinforcement),IF(ISOMITTED(scale),0,scale))
     ));
@@ -1738,10 +1753,10 @@ mse_wall_plot = LAMBDA(internal, external, wall, soils, reinforcement, [scale],
 /** Active zone shape from the reinforcement block: as given, else rankine for the rankine method and for geosynthetics, bilinear otherwise. */
 mse_zone_shape = LAMBDA(reinforcement,
     LET(
-        method, block_value(reinforcement,mse_reinforcement_fields,"method"),
-        rtype, block_value(reinforcement,mse_reinforcement_fields,"type"),
+        method, field_value(INDEX(reinforcement,0,1),mse_reinforcement_input(,"fields"),"method"),
+        rtype, field_value(INDEX(reinforcement,0,1),mse_reinforcement_input(,"fields"),"type"),
         automatic, IF(OR(method="rankine",AND(method="simplified",rtype="geosynthetic")),"rankine","bilinear"),
-        block_value(reinforcement,mse_reinforcement_fields,"zone shape",automatic)
+        field_value(INDEX(reinforcement,0,1),mse_reinforcement_input(,"fields"),"zone shape",automatic)
     ));
 
 /** Newton iterations for two equations f1(x1, x2) = 0, f2(x1, x2) = 0, with derivatives by forward differences (step 1e-6 x2). Inputs: residual = LAMBDA(x1, x2) returning {f1; f2}, start = {x1; x2}, number of iterations. Returns {x1; x2}. */
@@ -3103,13 +3118,6 @@ trim_rows = LAMBDA(out,ref,TAKE(out,XMATCH(TRUE,TOCOL(ref)<>"",0,-1)));
 
 /** Uncertainty budget of model(values): one row per input {sensitivity coefficient, contribution c*u, share of the variance}, last row {result, combined standard uncertainty, 1}. Derivatives by central differences. */
 uncertainty_budget = LAMBDA(model,values,uncertainties,LET(n,ROWS(values),step,uncertainties/100+0.000000001,sens,MAP(SEQUENCE(n),LAMBDA(idx,LET(shift,step*(SEQUENCE(n)=idx),(model(values+shift)-model(values-shift))/(2*INDEX(step,idx))))),contrib,sens*uncertainties,combined,SQRT(SUMSQ(contrib)),VSTACK(HSTACK(sens,contrib,contrib^2/combined^2),HSTACK(model(values),combined,1))));
-
-/** Unit of a quantity: kind "length", "stress", "unit weight", "force" or "angle"; [system] "SI" (default) or "US". Other kinds give "". */
-unit_label = LAMBDA(kind, [system],
-    LET(
-        us, IF(ISOMITTED(system),FALSE,system="US"),
-        SWITCH(kind,"length",IF(us,"ft","m"),"stress",IF(us,"psf","kPa"),"unit weight",IF(us,"pcf","kN/m3"),"force",IF(us,"lb","kN"),"angle","deg","")
-    ));
 
 /** Unit weight of water used by default throughout the library, γw = ρw·g: 9.81 kN/m³. [units]: "SI" or "m" (default) gives 9.81 kN/m³; "US" or "ft" gives 62.4 lb/ft³. */
 unit_weight_water = LAMBDA([units],
