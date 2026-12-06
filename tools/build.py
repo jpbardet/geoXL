@@ -150,6 +150,7 @@ def card(name, desc, params, helpers):
     if h["returns"]: body += f"<p><b>Returns:</b> {E(h['returns'])}</p>"
     notes = [re.sub(r" Added in geoXL [0-9.]+\.?", "", n) for n in h["notes"] if not HIDE_NOTE.match(n)]
     if notes: body += "<details class=method><summary>Method and assumptions</summary>" + "".join(f"<p>{E(n)}</p>" for n in notes) + "</details>"
+    body += f'<p class=srclink><a href="#SRC-{anchor}">Show the LAMBDA listing</a></p>'
     return f'<section class=fn id="{anchor}"><h3><a href="#{anchor}">{E(call)}</a></h3>{body}</section>'
 
 CSS, APP = read(ROOT / "tools/page.css"), read(ROOT / "tools/page.js")
@@ -160,6 +161,14 @@ REF_CSS = """
 .method summary{font-size:14px;color:var(--muted)}
 .method p{margin:8px 0;font-size:14px}
 #reference .note{background:transparent;border:0;padding:0}
+.srclink{font-size:14px;margin:8px 0 0}
+#listing .listing-body{grid-column:1/-1;min-width:0}
+#listing .src{border-top:1px solid var(--line);padding:10px 0}
+#listing .src h3{margin:0 0 6px;font-size:16px;display:flex;gap:10px;align-items:center}
+#listing .src h3 a{text-decoration:none}
+#listing pre{margin:0;padding:10px 12px;background:#f6f7f9;border:1px solid var(--line);border-radius:6px;overflow:auto;font:12.5px/1.45 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;white-space:pre;tab-size:4}
+#listing .copy{font-size:12px;padding:2px 8px}
+#listing .src.hidden,#listing h2.hidden{display:none}
 """
 
 def page(site, text, record):
@@ -177,6 +186,13 @@ def page(site, text, record):
         links = "".join(f'<a class=fnlink href="#{n.upper()}" data-fn="{n.upper()}">{E(n)}</a>' for _, n, _ in items)
         nav.append(f'<details class=grp data-group="{gid}"><summary><span class=gname>{E(g)}</span> <span class=count>{len(items)}</span></summary>{links}</details>')
         ref.append(f'<h2 id="{gid}">{E(g)}</h2>' + "".join(c for _, _, c in items))
+    segs = {n.lower(): seg for n, seg, _ in definitions(text)}
+    listing = []
+    for g, items in groups.items():
+        if not items: continue
+        listing.append(f'<h2>{E(g)}</h2>' + "".join(
+            f'<section class=src id="SRC-{n.upper()}"><h3><a href="#{n.upper()}">{E(n)}</a><button type=button class="secondary copy" data-for="SRC-{n.upper()}">Copy</button></h3><pre><code>{E(segs.get(k, ""))}</code></pre></section>'
+            for k, n, _ in items))
     guide = re.sub(r"^<!--[\s\S]*?-->\s*", "", read(site["guide"]))
     guide = guide.replace("{{VERSION}}", E(record["version"])).replace("{{TOTAL}}", str(total)).replace("{{DATE}}", E(record["published"]))
     notes = re.sub(r"^<!--[\s\S]*?-->\s*", "", read(site["notes"])) if site.get("notes") else ""
@@ -188,7 +204,7 @@ def page(site, text, record):
 <div class=top><p class=brand>{site['brand']}</p>
 <p class=lead>{site['lead']}</p>
 </div>
-<div class=tabs role=tablist aria-label="{L}"><button class=tab role=tab id=tab-install aria-controls=install aria-selected=true>Install / update</button><button class=tab role=tab id=tab-guide aria-controls=guide aria-selected=false>Student guide</button><button class=tab role=tab id=tab-reference aria-controls=reference aria-selected=false>Function reference</button></div>
+<div class=tabs role=tablist aria-label="{L}"><button class=tab role=tab id=tab-install aria-controls=install aria-selected=true>Install / update</button><button class=tab role=tab id=tab-guide aria-controls=guide aria-selected=false>Student guide</button><button class=tab role=tab id=tab-reference aria-controls=reference aria-selected=false>Function reference</button><button class=tab role=tab id=tab-listing aria-controls=listing aria-selected=false>LAMBDA listing</button></div>
 <div class=install id=install role=tabpanel aria-labelledby=tab-install><section class=panel><h2>Install or update {L} in a workbook</h2>{notes}
 <p>{site['works_with']} New to {L}? Read the <a href="#guide">Student guide</a>.</p>
 <div class=version role=status><span id=dot class=dot></span><span id=libraryStatus>Loading the current {L} version…</span><button id=load class="secondary hidden">Try again</button></div>
@@ -205,6 +221,10 @@ def page(site, text, record):
 <input id=q type=search placeholder="{site['search']}" aria-label="Search functions"></div>
 <nav aria-label='Functions by topic'><div class=tools><button type=button id=expandAll>Expand all</button><button type=button id=collapseAll>Collapse all</button></div>{''.join(nav)}</nav>
 <main>{''.join(ref)}</main></div>
+<div class="wrap hidden" id=listing role=tabpanel aria-labelledby=tab-listing><div class=refhead><h2>LAMBDA listing</h2>
+<p>{L} {E(record['version'])} · <span id=srccount>{total} functions</span>. The full source of each function as stored in the library: its description comment, then <code>name = LAMBDA(…)</code>. Click a name to open its reference card.</p>
+<input id=qs type=search placeholder="Search names or formula text (e.g. pile_shaft, interpolate, LET)…" aria-label="Search the LAMBDA listing"></div>
+<div class=listing-body>{''.join(listing)}</div></div>
 <script>{JSZIP}</script><script>window.GeoConfig={cfg};</script><script>{CORE}</script><script>{app}</script></body></html>
 """
     out = site["out"]; out.mkdir(parents=True, exist_ok=True)
