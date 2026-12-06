@@ -189,6 +189,18 @@
 //                    stress_profile: states "alpha" and "beta" give the shaft friction; the soil block gains α and β.
 //                    Not in use in any workbook and left out (27): kept in 0.51; see the review workbook, tab Inactive.
 
+/** Value of a block by its key: the row (keys down) or the column (keys across) of that key, with the default for blank cells. fields: the table of the block, from its _input function with output "fields". [default] overrides the table default. */
+field_value = LAMBDA(block, fields, key, [default],
+    LET(
+        across, INDEX(fields,2,1)="description",
+        table, IF(across,TRANSPOSE(fields),fields),
+        k, XMATCH(key,DROP(TAKE(table,,1),1)),
+        fallback, IF(ISOMITTED(default),INDEX(table,k+1,5),default),
+        n, IF(across,COLUMNS(block),ROWS(block)),
+        raw, IF(k>n,"",IF(across,INDEX(block,0,k),INDEX(block,k,0))),
+        IF(raw="",fallback,raw)
+    ));
+
 /** Library version and release date, as text. Use =GeoEXCEL.version() to check which version is installed. */
 version = LAMBDA("GeoEXCEL 0.52 (2026-12-05)");
 
@@ -2775,9 +2787,9 @@ slope_slices_plot = LAMBDA(pline, center, radius, n,
         HSTACK(TOCOL(HSTACK(xs, xs, xs)), TOCOL(HSTACK(yb, yt, yb)))
     ));
 
-/** Column of a soil block by its key, e.g. soil_field(soil, "Ka"). The keys and their order come from soil_layers_input(, "keys"): Top depth, Soil, γ, γsat, φ, c, K0, Ka, Kp, α, β. */
+/** Column of a soil block by its key, e.g. soil_field(soil, "Ka"): shortcut for field_value(soil, soil_layers_input(, "fields"), key). Keys: soil_layers_input(, "keys"). */
 soil_field = LAMBDA(soil, name,
-    CHOOSECOLS(soil,XMATCH(name,soil_layers_input(,"keys"))));
+    field_value(soil,soil_layers_input(,"fields"),name));
 
 /** Reads a soil block, one row per layer, in the column order of soil_layers_input(, "keys"); blank = 0, missing columns at the right = 0. For one column per layer, pass TRANSPOSE(block). */
 soil_layers_block = LAMBDA(block,
@@ -2787,30 +2799,33 @@ soil_layers_block = LAMBDA(block,
         IF(COLUMNS(block)>n_fields,"Soil block has more columns than soil_layers_input keys",IF(full="",0,full))
     ));
 
-/** Soil block: one row per layer, one column per key. Table: key, description, SI unit, US unit. [output]: "labels" (default, key and unit in [system] "SI" or "US"), "keys", "units" or "descriptions". The keys fix the column order. */
+/** Soil block: one row per layer, one column per key. Table: key, description, SI unit, US unit, default. [output]: "labels" (default), "keys", "units", "descriptions", "defaults" or "fields" (the table, keys across, for field_value). */
 soil_layers_input = LAMBDA([system], [output],
     LET(
         us, IF(ISOMITTED(system),FALSE,UPPER(system)="US"),
-        fields, {"Top depth", "Layer top depth",  "m",     "ft";
-                 "Soil",      "Soil name",        "",      "";
-                 "γ",         "Unit weight",      "kN/m3", "pcf";
-                 "γsat",      "Sat. unit weight", "kN/m3", "pcf";
-                 "φ",         "Friction angle",   "deg",   "deg";
-                 "c",         "Cohesion",         "kPa",   "psf";
-                 "K0",        "K0 at rest",       "",      "";
-                 "Ka",        "Active Ka",        "",      "";
-                 "Kp",        "Passive Kp",       "",      "";
-                 "α",         "Adhesion factor",  "",      "";
-                 "β",         "Friction factor",  "",      ""},
-        keys, TOROW(CHOOSECOLS(fields,1)),
-        descriptions, TOROW(CHOOSECOLS(fields,2)),
-        units, TOROW(CHOOSECOLS(fields,IF(us,4,3))),
+        fields, {"key",       "description",      "SI",    "US",  "default";
+                 "Top depth", "Layer top depth",  "m",     "ft",  "";
+                 "Soil",      "Soil name",        "",      "",    "";
+                 "γ",         "Unit weight",      "kN/m3", "pcf", "";
+                 "γsat",      "Sat. unit weight", "kN/m3", "pcf", "";
+                 "φ",         "Friction angle",   "deg",   "deg", "";
+                 "c",         "Cohesion",         "kPa",   "psf", "";
+                 "K0",        "K0 at rest",       "",      "",    "";
+                 "Ka",        "Active Ka",        "",      "",    "";
+                 "Kp",        "Passive Kp",       "",      "",    "";
+                 "α",         "Adhesion factor",  "",      "",    "";
+                 "β",         "Friction factor",  "",      "",    ""},
+        body, DROP(fields,1),
+        keys, TOROW(CHOOSECOLS(body,1)),
+        units, TOROW(CHOOSECOLS(body,IF(us,4,3))),
         SWITCH(IF(ISOMITTED(output),"labels",LOWER(output)),
-            "keys", keys,
-            "descriptions", descriptions,
-            "units", units,
             "labels", keys&IF(units="",""," ("&units&")"),
-            "output must be labels, keys, units or descriptions")
+            "keys", keys,
+            "units", units,
+            "descriptions", TOROW(CHOOSECOLS(body,2)),
+            "defaults", TOROW(CHOOSECOLS(body,5)),
+            "fields", TRANSPOSE(fields),
+            "output must be labels, keys, units, descriptions, defaults or fields")
     ));
 
 /** Total vertical stress at each depth of a table (depth increasing, a depth may repeat); each interval uses the unit weight of the row above it. */
