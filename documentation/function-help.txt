@@ -1814,12 +1814,6 @@ y: y coordinate (first, unlike ATAN2)
 x: x coordinate
 returns: Angle in degrees, between -180 and 180.
 
-[soil_total_stress_profile]
-depths: Column of depths, increasing (a depth may repeat)
-unit_weight: Column of unit weights, one per depth
-surcharge: Optional surcharge at the first depth; default 0
-returns: Column of total vertical stresses.
-
 [sheetpile_anchored_design]
 returns: Column {toe depth; anchor force per unit length; design length}.
 notes: Newton iterations from a toe depth of 1.6 H.
@@ -2433,19 +2427,13 @@ output: Optional: "labels" (default), "keys", "units", "descriptions", "defaults
 returns: Row of the labels of the soil block (Top depth, Soil, γ, γsat, φ, c, K0, Ka, Kp, α, β, with their units), or the part of its table asked for. "fields" returns the table with keys across, for field_value.
 
 [soil_vertical_stress]
-depths: Depth(s) below the ground surface
-layers: The soil block (soil_layers_input order)
+depths: Column of depths below the ground surface
+soil_layers: The soil block (soil_layers_input order)
 water_table: Optional depth of the water table; blank or omitted = no water
 surcharge: Optional uniform surcharge on the ground q; default 0
 water_unit_weight: Optional unit weight of water γw; default 9.81 (kN/m³)
-returns: For each depth, the row {σv, u, σ′v}: total vertical stress, hydrostatic pore pressure and effective vertical stress, under level ground.
-
-[soil_vertical_total_stress]
-depths: Depth(s) below the ground surface
-soil_layers: The soil block (soil_layers_input order)
-water_table: Optional depth of the water table; blank or omitted = no water
-surcharge: Optional uniform surcharge q; default 0
-returns: Total vertical stress σv = q + Σ γ × (thickness above the water table) + Σ γsat × (thickness below), at each depth.
+returns: For each depth, the row {σv, u, σ′v} under level ground: σv = q + Σ γ × (thickness above the water table) + Σ γsat × (thickness below), u hydrostatic, σ′v = σv − u.
+notes: The one level-ground vertical stress function; stress_profile builds on it and adds the lateral stresses.
 
 [SPT_correlation_friction]
 blow_counts: SPT blow count N (a single value or a column)
@@ -2484,7 +2472,7 @@ depths: Depth(s) below the ground surface
 soil_layers: The soil block (soil_layers_input order)
 water_table: Optional depth of the water table; blank or omitted = no water
 water_unit_weight: Optional unit weight of water γw; default 9.81 (62.4 in US units)
-returns: Effective vertical stress σ′v at each depth.
+returns: Effective vertical stress σ′v at each depth: column 3 of soil_vertical_stress.
 
 [wall_plot]
 geometry: The geometry block (wall_plot_geometry_input order)

@@ -198,6 +198,9 @@
 //                    Same results in every workbook.
 // 0.54 (2026-12-06): bearing_capacity_from, bearing_capacity_inclined_from, bearing_capacity_input and
 //                    bearing_capacity_inclined_input removed; call bearing_capacity and bearing_capacity_inclined directly.
+//                    Vertical stress: soil_vertical_stress is the one level-ground function {σv, u, σv'} from the soil
+//                    block; soil_vertical_total_stress and soil_total_stress_profile removed; vertical_effective_stress
+//                    reads soil_vertical_stress.
 
 /** Value of a block by its key: the row (keys down) or the column (keys across) of that key, with the default for blank cells. fields: the table of the block, from its _input function with output "fields". [default] overrides the table default. */
 field_value = LAMBDA(block, fields, key, [default],
@@ -3212,26 +3215,13 @@ soil_layers_input = LAMBDA([system], [output],
             "output must be labels, keys, units, descriptions, defaults or fields")
     ));
 
-/** Total vertical stress at each depth of a table (depth increasing, a depth may repeat); each interval uses the unit weight of the row above it. */
-soil_total_stress_profile = LAMBDA(depths,unit_weight,[surcharge],LET(depth, depths, q,IF(ISOMITTED(surcharge),0,surcharge),dz,depth-VSTACK(TAKE(depth,1),DROP(depth,-1)),q+SCAN(0,VSTACK(0,DROP(unit_weight,-1))*dz,LAMBDA(a,v,a+v))));
-
-/** Level ground: total vertical stress, pore pressure and effective vertical stress {σv, u, σv'} at each depth, from a soil layer block. [water_table] depth, [surcharge], [water_unit_weight]. */
-soil_vertical_stress = LAMBDA(depths, layers, [water_table], [surcharge], [water_unit_weight],
+/** Level ground: {σv, u, σv'} at each depth (a column) from a soil block. σv = q + Σ γ above the water
+    table + Σ γsat below; u hydrostatic; σv' = σv - u. [water_table] (blank = no water), [surcharge],
+    [water_unit_weight] (9.81). */
+soil_vertical_stress = LAMBDA(depths, soil_layers, [water_table], [surcharge], [water_unit_weight],
     LET(
-        wt, IF(ISOMITTED(water_table),1000000000,IF(water_table="",1000000000,water_table)),
-        q, IF(ISOMITTED(surcharge),0,IF(surcharge="",0,surcharge)),
-        gw, IF(ISOMITTED(water_unit_weight),unit_weight_water(),water_unit_weight),
-        sv, soil_vertical_total_stress(depths,layers,wt,q),
-        u, water_pressure(depths,wt,gw),
-        HSTACK(sv,u,sv-u)
-    ));
-
-/** Level ground: total vertical stress σv at each depth from a soil layer block: q + Σ γ (dry part of each layer above z) + Σ γsat (submerged part). [water_table] depth, [surcharge]. */
-soil_vertical_total_stress = LAMBDA(depths, soil_layers, [water_table], [surcharge],
-    LET(
-        layers, soil_layers,
         z, depths,
-        ly, soil_layers_block(layers),
+        ly, soil_layers_block(soil_layers),
         tp, soil_field(ly,"Top depth"),
         top, TRANSPOSE(tp),
         bot, TRANSPOSE(DROP(VSTACK(tp,1000000000),1)),
@@ -3239,10 +3229,13 @@ soil_vertical_total_stress = LAMBDA(depths, soil_layers, [water_table], [surchar
         gs, soil_field(ly,"γsat"),
         wt, IF(ISOMITTED(water_table),1000000000,IF(water_table="",1000000000,water_table)),
         q, IF(ISOMITTED(surcharge),0,IF(surcharge="",0,surcharge)),
+        gw, IF(ISOMITTED(water_unit_weight),unit_weight_water(),water_unit_weight),
         zb, IF(bot<z,bot,z),
         dry, IF(zb<wt,zb,wt)-top,
         wet, zb-IF(top>wt,top,wt),
-        q+MMULT(IF(dry>0,dry,0),g)+MMULT(IF(wet>0,wet,0),gs)
+        sv, q+MMULT(IF(dry>0,dry,0),g)+MMULT(IF(wet>0,wet,0),gs),
+        u, water_pressure(z,wt,gw),
+        HSTACK(sv,u,sv-u)
     )
 );
 
@@ -3536,12 +3529,13 @@ vector_line = LAMBDA(point_a, point_b, stresses_a, stresses_b, divisions, scale,
     )
 );
 
-/** Effective vertical stress σ′v at each depth from a soil block (soil_layers_input order). [water_table]: blank = no water; [water_unit_weight]: default 9.81, 62.4 for US units. */
+/** Effective vertical stress σ′v at each depth (a column) from a soil block (soil_layers_input order): column 3 of
+    soil_vertical_stress. [water_table]: blank = no water; [water_unit_weight]: default 9.81, 62.4 for US units. */
 vertical_effective_stress = LAMBDA(depths, soil_layers, [water_table], [water_unit_weight],
     LET(
         water, IF(ISOMITTED(water_table),"",water_table),
         gw, IF(ISOMITTED(water_unit_weight),unit_weight_water(),water_unit_weight),
-        CHOOSECOLS(DROP(stress_profile(depths,soil_layers,"rest",,water,,gw),1),4)
+        CHOOSECOLS(soil_vertical_stress(depths,soil_layers,water,,gw),3)
     )
 );
 

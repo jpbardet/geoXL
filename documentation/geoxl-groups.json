@@ -232,7 +232,6 @@
   "soil_property": "Geostatic stresses",
   "soil_vertical_stress_profile": "Geostatic stresses",
   "soil_stress_profile": "Geostatic stresses",
-  "soil_total_stress_profile": "Geostatic stresses",
   "depth_doubled": "Geostatic stresses",
   "depth_from_elevation": "Geostatic stresses",
   "sheetpile_anchored_pressure": "Earth pressure & walls",
