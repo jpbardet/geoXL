@@ -182,6 +182,24 @@ def fmt(s, ind):
     while i < len(s):
         c = s[i]
         if c == '"': q = not q
+        if not q and c == "{":
+            j, depth2, q2 = i + 1, 0, False
+            while j < len(s) and not (s[j] == "}" and not q2):
+                if s[j] == '"': q2 = not q2
+                j += 1
+            inner = s[i+1:j]
+            rows, cur, q3 = [], "", False
+            for ch in inner:
+                if ch == '"': q3 = not q3
+                if ch == ";" and not q3: rows.append(cur.strip()); cur = ""
+                else: cur += ch
+            rows.append(cur.strip())
+            if len(rows) > 1 and len(inner) > 80:
+                pad2 = ind + "    "
+                out += "{" + (";\n" + pad2 + " ").join(r for r in rows) + "}"
+            else:
+                out += "{" + inner + "}"
+            i = j + 1; continue
         if not q and s.startswith("LET(", i) and (i == 0 or not (s[i-1].isalnum() or s[i-1] in "_.")):
             a, j = args_of(s, i + 4); a = [x.strip() for x in a]
             pad = ind + "    "

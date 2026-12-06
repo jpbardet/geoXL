@@ -1,4 +1,4 @@
-// GeoEXCEL version 0.52 — complete consolidated named-LAMBDA library (documented)
+// GeoEXCEL version 0.53 — complete consolidated named-LAMBDA library (documented)
 // Module name: GeoEXCEL
 // Paste this entire file into the GeoEXCEL module in Excel Labs.
 // Local names use underscores. Worksheet example: =GeoEXCEL.water_pressure(3, 2)
@@ -188,6 +188,14 @@
 //                    Burland/Meyerhof/Reese), pile_shaft_capacity, tip factors and tip pressure by author; pile_capacity_* removed.
 //                    stress_profile: states "alpha" and "beta" give the shaft friction; the soil block gains α and β.
 //                    Not in use in any workbook and left out (27): kept in 0.51; see the review workbook, tab Inactive.
+// 0.53 (2026-12-06): one method for input blocks. Each _input function holds its table (key, description, SI unit,
+//                    US unit, default) and returns labels, keys, units, descriptions, defaults or fields; field_value reads
+//                    any block by key. Soil: soil_layers_input holds the keys (soil_fields removed); soil_field is a
+//                    shortcut to field_value. MSE: tables moved into the mse_*_input functions (block_input); removed
+//                    mse_*_fields, block_labels, block_value, block_row, unit_label. Sheet piles: sheetpile_pressure_profile
+//                    uses stress_profile and the standard soil block (sheetpile_soil_layers, sheetpile_vertical_stress
+//                    removed). Explicit argument names for 67 user functions, short notation kept inside as LET aliases.
+//                    Same results in every workbook.
 
 /** Value of a block by its key: the row (keys down) or the column (keys across) of that key, with the default for blank cells. fields: the table of the block, from its _input function with output "fields". [default] overrides the table default. */
 field_value = LAMBDA(block, fields, key, [default],
@@ -202,7 +210,7 @@ field_value = LAMBDA(block, fields, key, [default],
     ));
 
 /** Library version and release date, as text. Use =GeoEXCEL.version() to check which version is installed. */
-version = LAMBDA("GeoEXCEL 0.52 (2026-12-05)");
+version = LAMBDA("GeoEXCEL 0.53 (2026-12-06)");
 
 /** Arc sine in degrees. */
 asind = LAMBDA(X,
