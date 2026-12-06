@@ -2787,17 +2787,14 @@ soil_layers_block = LAMBDA(block,
         IF(COLUMNS(block)>n_fields,"Soil block has more columns than soil_layers_input keys",IF(full="",0,full))
     ));
 
-/** Soil block: one row per layer, one column per key. Returns the column labels with units in [system] "SI" (default) or "US", or the keys themselves when [output] is "keys". The keys fix the column order; soil_field finds a column by its key. */
+/** Soil block: one row per layer, one column per key. Table of keys with their SI and US units. Returns the labels (key and unit, [system] "SI" or "US") or the keys when [output] is "keys". The keys fix the column order; soil_field finds a column by its key. */
 soil_layers_input = LAMBDA([system], [output],
     LET(
-        sys, IF(ISOMITTED(system),"SI",UPPER(system)),
-        fields, {"Top depth","length";"Soil","";"γ","unit weight";"γsat","unit weight";"φ","angle";"c","stress";"K0","";"Ka","";"Kp","";"α","";"β",""},
+        us, IF(ISOMITTED(system),FALSE,UPPER(system)="US"),
+        fields, {"Top depth","m","ft";"Soil","","";"γ","kN/m3","pcf";"γsat","kN/m3","pcf";"φ","deg","deg";"c","kPa","psf";"K0","","";"Ka","","";"Kp","","";"α","","";"β","",""},
         keys, TOROW(TAKE(fields,,1)),
-        IF(IF(ISOMITTED(output),"labels",LOWER(output))="keys",keys,
-            LET(
-                units, TOROW(MAP(TAKE(fields,,-1),LAMBDA(kind,unit_label(kind,sys)))),
-                keys&IF(units="",""," ("&units&")")
-            ))
+        units, TOROW(CHOOSECOLS(fields,IF(us,3,2))),
+        IF(IF(ISOMITTED(output),"labels",LOWER(output))="keys",keys,keys&IF(units="",""," ("&units&")"))
     ));
 
 /** Total vertical stress at each depth of a table (depth increasing, a depth may repeat); each interval uses the unit weight of the row above it. */
