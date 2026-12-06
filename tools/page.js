@@ -61,7 +61,7 @@ const q=$('q');
 q.addEventListener('input',()=>{const t=q.value.trim().toLowerCase();
   document.querySelectorAll('.fn').forEach(s=>s.classList.toggle('hidden',!!t&&!s.textContent.toLowerCase().includes(t)));
   $('resultcount').textContent=(t?document.querySelectorAll('.fn:not(.hidden)').length+' of ':'')+'__TOTAL__ functions';
-  document.querySelectorAll('main h2').forEach(h=>{let n=h.nextElementSibling,any=false;while(n&&n.tagName!=='H2'){if(!n.classList.contains('hidden'))any=true;n=n.nextElementSibling;}h.classList.toggle('hidden',!any);});
+  document.querySelectorAll('#reference main h2').forEach(h=>{let n=h.nextElementSibling,any=false;while(n&&n.tagName!=='H2'){if(!n.classList.contains('hidden'))any=true;n=n.nextElementSibling;}h.classList.toggle('hidden',!any);});
   document.querySelectorAll('nav .fnlink').forEach(a=>a.classList.toggle('hidden',$(a.dataset.fn).classList.contains('hidden')));
   document.querySelectorAll('nav details').forEach(d=>{const shown=d.querySelectorAll('.fnlink:not(.hidden)').length;d.classList.toggle('hidden',!!t&&!shown);if(t)d.open=shown>0;d.querySelector('.count').textContent=t?shown:d.querySelectorAll('.fnlink').length;});});
 $('expandAll').onclick=()=>document.querySelectorAll('nav details').forEach(d=>d.open=true);
@@ -69,14 +69,25 @@ $('collapseAll').onclick=()=>document.querySelectorAll('nav details').forEach(d=
 function mark(id){document.querySelectorAll('nav .fnlink.current').forEach(a=>a.classList.remove('current'));
   const a=document.querySelector('nav .fnlink[data-fn="'+id+'"]');if(a){a.classList.add('current');a.closest('details').open=true;}
   const g=document.querySelector('nav details[data-group="'+id+'"]');if(g)g.open=true;}
-const PANELS=['install','guide','reference'];
+const PANELS=['install','guide','reference','listing'];
+const qs=$('qs');
+qs.addEventListener('input',()=>{const t=qs.value.trim().toLowerCase();
+  document.querySelectorAll('#listing .src').forEach(s=>s.classList.toggle('hidden',!!t&&!s.textContent.toLowerCase().includes(t)));
+  $('srccount').textContent=(t?document.querySelectorAll('#listing .src:not(.hidden)').length+' of ':'')+'__TOTAL__ functions';
+  document.querySelectorAll('#listing h2').forEach(h=>{if(h.closest('.refhead'))return;let n=h.nextElementSibling,any=false;while(n&&n.tagName!=='H2'){if(!n.classList.contains('hidden'))any=true;n=n.nextElementSibling;}h.classList.toggle('hidden',!any);});});
+document.querySelectorAll('#listing .copy').forEach(b=>b.onclick=()=>{const txt=$(b.dataset.for).querySelector('pre').textContent;
+  (navigator.clipboard?navigator.clipboard.writeText(txt):Promise.reject()).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy',1500);},()=>{b.textContent='Select and copy';});});
 function show(which,anchor){
   for(const p of PANELS){$(p).classList.toggle('hidden',p!==which);$('tab-'+p).setAttribute('aria-selected',String(p===which));}
   if(anchor){const el=document.getElementById(anchor);if(el)requestAnimationFrame(()=>el.scrollIntoView());if(which==='reference')mark(anchor);}}
-function route(){const h=decodeURIComponent(location.hash.slice(1)),el=h&&document.getElementById(h);
+function route(){go(decodeURIComponent(location.hash.slice(1)));}
+function go(h){const el=h&&document.getElementById(h);
   if(!h||PANELS.includes(h)){show(h||'install');return;}
   for(const p of PANELS)if(el&&$(p).contains(el)){show(p,h);return;}}
-for(const p of PANELS)$('tab-'+p).onclick=()=>{history.replaceState(null,'','#'+p);show(p);window.scrollTo(0,0);};
+function setHash(h){try{history.replaceState(null,'','#'+h);}catch(e){}}
+for(const p of PANELS)$('tab-'+p).onclick=()=>{setHash(p);show(p);window.scrollTo(0,0);};
+document.addEventListener('click',e=>{const a=e.target.closest('a[href^="#"]');if(!a)return;const h=decodeURIComponent(a.getAttribute('href').slice(1));
+  if(!h||!(PANELS.includes(h)||document.getElementById(h)))return;e.preventDefault();setHash(h);go(h);});
 document.querySelectorAll('.tab').forEach((t,i,all)=>t.addEventListener('keydown',e=>{if(e.key==='ArrowRight'||e.key==='ArrowLeft'){const n=all[(i+(e.key==='ArrowRight'?1:all.length-1))%all.length];n.focus();n.click();}}));
 window.addEventListener('hashchange',route);route();
 loadLibrary();
