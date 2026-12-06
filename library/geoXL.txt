@@ -2787,14 +2787,30 @@ soil_layers_block = LAMBDA(block,
         IF(COLUMNS(block)>n_fields,"Soil block has more columns than soil_layers_input keys",IF(full="",0,full))
     ));
 
-/** Soil block: one row per layer, one column per key. Table of keys with their SI and US units. Returns the labels (key and unit, [system] "SI" or "US") or the keys when [output] is "keys". The keys fix the column order; soil_field finds a column by its key. */
+/** Soil block: one row per layer, one column per key. Table: key, description, SI unit, US unit. [output]: "labels" (default, key and unit in [system] "SI" or "US"), "keys", "units" or "descriptions". The keys fix the column order. */
 soil_layers_input = LAMBDA([system], [output],
     LET(
         us, IF(ISOMITTED(system),FALSE,UPPER(system)="US"),
-        fields, {"Top depth","m","ft";"Soil","","";"γ","kN/m3","pcf";"γsat","kN/m3","pcf";"φ","deg","deg";"c","kPa","psf";"K0","","";"Ka","","";"Kp","","";"α","","";"β","",""},
-        keys, TOROW(TAKE(fields,,1)),
-        units, TOROW(CHOOSECOLS(fields,IF(us,3,2))),
-        IF(IF(ISOMITTED(output),"labels",LOWER(output))="keys",keys,keys&IF(units="",""," ("&units&")"))
+        fields, {"Top depth", "Layer top depth",  "m",     "ft";
+                 "Soil",      "Soil name",        "",      "";
+                 "γ",         "Unit weight",      "kN/m3", "pcf";
+                 "γsat",      "Sat. unit weight", "kN/m3", "pcf";
+                 "φ",         "Friction angle",   "deg",   "deg";
+                 "c",         "Cohesion",         "kPa",   "psf";
+                 "K0",        "K0 at rest",       "",      "";
+                 "Ka",        "Active Ka",        "",      "";
+                 "Kp",        "Passive Kp",       "",      "";
+                 "α",         "Adhesion factor",  "",      "";
+                 "β",         "Friction factor",  "",      ""},
+        keys, TOROW(CHOOSECOLS(fields,1)),
+        descriptions, TOROW(CHOOSECOLS(fields,2)),
+        units, TOROW(CHOOSECOLS(fields,IF(us,4,3))),
+        SWITCH(IF(ISOMITTED(output),"labels",LOWER(output)),
+            "keys", keys,
+            "descriptions", descriptions,
+            "units", units,
+            "labels", keys&IF(units="",""," ("&units&")"),
+            "output must be labels, keys, units or descriptions")
     ));
 
 /** Total vertical stress at each depth of a table (depth increasing, a depth may repeat); each interval uses the unit weight of the row above it. */
