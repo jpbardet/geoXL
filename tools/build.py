@@ -273,8 +273,8 @@ def page(site, text, record):
     app = APP.replace("__LABEL__", L).replace("__VERSIONFN__", site["versionfn"]).replace("__TOTAL__", str(total))
     cfg = json.dumps(site["config"])
     doc = f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>{L}</title><style>{CSS}{REF_CSS}</style></head><body>
-<div class=top><p class=brand>{site['brand']}</p>
+<title>{L} {E(record['version'])}</title><style>{CSS}{REF_CSS}.brand .brandversion{{color:var(--muted,#666);font-weight:400;font-size:.45em;letter-spacing:0;margin-left:.4em}}</style></head><body>
+<div class=top><p class=brand>{site['brand']} <span class=brandversion>{E(record['version'])} · {E(record['published'])}</span></p>
 <p class=lead>{site['lead']}</p>
 </div>
 <div class=tabs role=tablist aria-label="{L}"><button class=tab role=tab id=tab-install aria-controls=install aria-selected=true>Install / update</button><button class=tab role=tab id=tab-guide aria-controls=guide aria-selected=false>Student guide</button><button class=tab role=tab id=tab-reference aria-controls=reference aria-selected=false>Function reference</button><button class=tab role=tab id=tab-listing aria-controls=listing aria-selected=false>LAMBDA listing</button></div>

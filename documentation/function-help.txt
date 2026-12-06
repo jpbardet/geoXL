@@ -2050,4 +2050,514 @@ notes: The one value of g used by the library: the unit weights of the lab funct
 returns: Text with the GeoLabXL version and release date, for example "GeoLabXL 0.1 (2026-11-05)".
 notes: Separate from geoXL's version(), so a workbook can carry both libraries.
 
+# ---------------------------------------------------------------- geoXL 0.53 (2026-12-06)
+
+[field_value]
+block: The input block in the sheet (values only, without its labels): a column of values next to a label column, or a soil block with one row per layer
+fields: The table of that block, from its _input function with output "fields", e.g. mse_wall_input(, "fields") or soil_layers_input(, "fields")
+key: The key of the value wanted, as listed in the table, e.g. "H", "φ", "Ka"
+default: Optional value returned for a blank cell; overrides the default written in the table
+returns: The value of that key. For a block with keys down it returns the row of the key (a single value for a one-column block); for a soil block (keys across) it returns the column of the key, one value per layer. Blank cells give the default.
+notes: The direction is read from the table: soil_layers_input returns its table with the keys across, the other _input functions with the keys down. A key not in the table returns #N/A.
+
+[asind]
+X: Sine value, between -1 and 1
+returns: The angle in degrees whose sine is X.
+
+[atand]
+X: Tangent value
+returns: The angle in degrees, between -90 and 90, whose tangent is X.
+
+[base_resultant]
+horizontal_force: Column of horizontal forces on the wall (positive toward the toe)
+vertical_force: Column of vertical forces (positive downward)
+moment_about_toe: Column of moments about the toe (positive = resisting)
+returns: Labelled two-column table: N = ΣV, T = ΣH, MR = sum of the positive moments, MO = minus the sum of the negative moments.
+
+[base_stability]
+vertical_force: Total vertical force on the base, V
+horizontal_force: Total horizontal force, H
+resisting_moment: Resisting moment about the toe, MR
+overturning_moment: Overturning moment about the toe, MO
+base_width: Width of the base, B
+base_friction_angle: Base friction angle δ (deg); blank = φ of the foundation soil
+foundation_soil: Soil block of the foundation (soil_layers_input order); γ, φ and c are taken from its first row
+embedment_depth: Depth of the base below the ground, Df; blank = 0
+required_safety_factors: Column of required factors of safety {sliding; overturning; bearing}
+base_adhesion: Optional base adhesion ca, added as ca·B to the sliding resistance; default 0
+trapezoidal_pressure: Optional; TRUE uses the trapezoidal maximum pressure qmax = V/B (1 + 6e/B), FALSE (default) the Meyerhof pressure V/(B − 2e)
+allowable_pressure: Optional allowable bearing pressure; replaces the Vesic ultimate bearing capacity as the resistance
+returns: Labelled table, one row per concern (sliding, overturning, bearing) with the driving and resisting values, the factor of safety and the conclusion "OK" or "NOT OK". The overturning row also checks e ≤ B/6.
+notes: Eccentricity e = B/2 − (MR − MO)/V. The bearing resistance is bearing_capacity("vesic", φ, c, γ·Df, γ, B, 0, 0, e).
+
+[bearing_capacity_from]
+values: The input block laid out by bearing_capacity_input: one column of 10 values (method, φ, c, q, γ, B, [L], [D], [eB], [eL]); several columns = several cases
+returns: The ultimate bearing pressure for each column of the block (a row of values for several cases).
+notes: Same result as bearing_capacity with the 10 arguments in the order of the block.
+
+[bearing_capacity_inclined_from]
+values: The input block laid out by bearing_capacity_inclined_input: one column of 14 values (the 10 rows of bearing_capacity_input, then H, V, ω, ca); several columns = several cases
+returns: The result of bearing_capacity_inclined for each column of the block.
+
+[bearing_capacity_inclined_input]
+system: Optional unit system for the labels: "SI" (default: kPa, kN/m3, m, kN) or "US" (psf, pcf, ft, lb)
+returns: A column of 14 labels for the input block of bearing_capacity_inclined_from: the 10 labels of bearing_capacity_input, then horizontal load H, vertical load V, load azimuth ω and base adhesion ca.
+
+[bearing_capacity_input]
+system: Optional unit system for the labels: "SI" (default: kPa, kN/m3, m) or "US" (psf, pcf, ft)
+returns: A column of 10 labels, one per argument of bearing_capacity, for the input block read by bearing_capacity_from. Optional rows are shown in brackets with their default.
+
+[bearing_capacity_terms]
+author: Method name: terzaghi, prandtl, meyerhof, hansen, vesic, ec7 or ec7_2025
+friction_angle: Soil friction angle φ (deg)
+cohesion: Soil cohesion c
+surcharge: Effective surcharge at foundation level q
+unit_weight: Soil unit weight γ
+footing_width: Footing width B
+footing_length: Optional footing length L; omitted or 0 = strip footing
+footing_depth: Optional embedment depth D; default 0
+eccentricity_width: Optional eccentricity along the width; default 0
+eccentricity_length: Optional eccentricity along the length; default 0
+returns: Column of the three terms of the bearing capacity equation {c·Nc·sc·dc; q·Nq·sq·dq; γB′/2·Nγ·sγ·dγ}; the ultimate bearing pressure is their sum.
+notes: ec7_2025 uses Nγ = 2(Nq + 1) tan φ.
+
+[bearing_depth_factors]
+depth_width_ratio: Ratio D/B of the footing depth to its width (a single value or a column)
+friction_angle: Soil friction angle φ (deg)
+author: Method name: terzaghi, prandtl, meyerhof, hansen, vesic or ec7
+returns: Column {dc; dq; dγ} of depth factors, or one row per value when a column of ratios is given. Methods without depth factors return 1.
+
+[bearing_inclination_factors]
+method: Method name: meyerhof, hansen, vesic, ec7 or ec7_2025
+friction_angle: Soil friction angle φ (deg)
+horizontal_load: Horizontal load H (a single value or a column)
+vertical_load: Vertical load V
+adhesion_force: Optional adhesion force A′·ca; default 0
+width_length_ratio: Optional ratio B′/L′ of the effective footing; default 0 (strip)
+load_azimuth: Optional azimuth ω (deg) of the horizontal load from the footing length; default 0
+returns: Column {ic; iq; iγ} of inclination factors, or one row per load when columns of loads are given. Negative values are set to 0. Another method returns a message.
+
+[bearing_shape_factors]
+width_length_ratio: Ratio B/L of the footing; 0 = strip (a single value or a column)
+friction_angle: Soil friction angle φ (deg)
+author: Method name: terzaghi, prandtl, meyerhof, hansen, vesic or ec7
+circular: Optional; any value gives the Terzaghi circular footing (sγ = 0.6)
+returns: Column {sc; sq; sγ} of shape factors, or one row per value when a column of ratios is given.
+
+[block_input]
+fields: The table of an input block: a header row, then one row per item with key, description, SI unit, US unit and default (keys down)
+system: Unit system: "SI" or "US"
+output: What to return: "labels", "keys", "units", "descriptions", "defaults" or "fields"
+returns: For "labels", the column of labels "key: description (unit) =", optional items shown as "[key: description (unit), blank = default] ="; otherwise the column asked for, or the whole table for "fields".
+notes: Used by the _input functions of the label-column blocks (MSE); each of them holds its own table and passes it here.
+
+[cantilever_wall_forces]
+wall_outline: Polygon of the wall cross-section: x and y columns
+soil_layers: Polygon of the soil resting on the heel: x and y columns
+wall_unit_weight: Unit weight of the wall material
+stresses: The labelled table returned by stress_profile for the back of the wall (columns z, σv, u, σh′, …)
+returns: Labelled table {Force, H, V, M} with one row each for the earth thrust, water thrust, wall weight, soil on the heel and uplift. H positive toward the toe, V positive downward, M about the toe (lowest x), positive resisting.
+
+[coulomb_input]
+system: Optional unit system for the labels: "SI" (default) or "US"
+returns: A column of 7 labels for the arguments of coulomb_wedge and coulomb_maximum: wall height h, unit weight γ, friction angle φ, wall friction angle δ, ground slope β, wall inclination α and [cohesion c].
+
+[Coulomb_K]
+friction_angle: Soil friction angle φ (deg)
+wall_inclination: Inclination α of the back of the wall from the horizontal (deg); 90 = vertical
+backfill_slope: Slope β of the backfill surface (deg)
+wall_friction_angle: Soil-wall friction angle δ (deg)
+passive: Optional; omit for the active coefficient Ka, any value for the passive coefficient Kp
+returns: The Coulomb earth pressure coefficient Ka (or Kp).
+
+[coulomb_maximum]
+wall_height: Height of the wall h
+unit_weight: Soil unit weight γ
+friction_angle: Soil friction angle φ (deg)
+wall_friction_angle: Soil-wall friction angle δ (deg)
+backfill_slope: Slope β of the backfill surface (deg)
+wall_inclination: Inclination α of the back of the wall (deg); 90 = vertical
+cohesion: Optional soil cohesion c; blank or omitted = 0
+returns: Column {critical slip angle (deg); wedge weight W; reaction R; thrust P; K} for the wedge of maximum thrust.
+notes: The slip angle is found by a golden-section search between β and 90°. Arguments in the order of coulomb_input.
+
+[Coulomb_theta]
+friction_angle: Soil friction angle φ (deg)
+wall_inclination: Inclination α of the back of the wall (deg); 90 = vertical
+backfill_slope: Slope β of the backfill surface (deg)
+wall_friction_angle: Soil-wall friction angle δ (deg)
+returns: The critical slip angle (deg) of the Coulomb wedge for a cohesionless soil, in closed form.
+
+[coulomb_wedge]
+slip_angle: Angle of the trial slip plane from the horizontal (deg)
+wall_height: Height of the wall h
+unit_weight: Soil unit weight γ
+friction_angle: Soil friction angle φ (deg)
+wall_friction_angle: Soil-wall friction angle δ (deg)
+backfill_slope: Slope β of the backfill surface (deg)
+wall_inclination: Inclination α of the back of the wall (deg); 90 = vertical
+cohesion: Optional soil cohesion c; blank or omitted = 0
+returns: Column {wedge weight W; reaction R on the slip plane; thrust P on the wall; cohesion force on the slip plane Cs; cohesion force on the wall Cw; tension crack depth z0; K = P/(γh²/2)} for the trial wedge.
+notes: Use it to tabulate the thrust against the slip angle; coulomb_maximum finds the critical wedge.
+
+[depth_ramp]
+z: Depth (a single value or a column)
+value_top: Value at the surface (z = 0)
+value_bottom: Value at the reference depth and below
+zref: Reference depth (for example 6 m in AASHTO)
+returns: The value at each depth, varying linearly from value_top at z = 0 to value_bottom at z = zref, and constant below zref.
+
+[earth_pressure_coefficient]
+friction_angle: Soil friction angle φ (deg) (a single value or a column)
+state: "rest", "active" or "passive"
+returns: K0 = 1 − sin φ, Ka = (1 − sin φ)/(1 + sin φ) or Kp = (1 + sin φ)/(1 − sin φ); #N/A for another state.
+
+[interpolate]
+x_new: The x value(s) where y is wanted (a single value or a column)
+x_known: Column of known x values, in any order
+y_known: Column of the matching y values
+mode: Optional: "logx", "logy" or "logxy" to interpolate on a logarithmic scale; default linear
+outside: Optional: "clamp" (use the end values) or "extrapolate"; default #N/A outside the data
+returns: The interpolated y at each x_new.
+
+[interpolate_segment]
+x: The x value(s) where y is wanted
+x_a: x of the first point of the segment
+x_b: x of the second point
+y_a: y of the first point
+y_b: y of the second point
+returns: y_a + (y_b − y_a)(x − x_a)/(x_b − x_a), elementwise (one segment per row). No sorting, so it also extrapolates; used to locate zero crossings.
+
+[lateral_coefficient]
+depths: Column of depths
+friction_angle: Soil friction angle φ (deg) at each depth
+state: "rest", "active" or "passive" above the switch depth
+switch_depth: Optional depth from which state_below applies (for example the rotation point of a wall)
+state_below: Optional state from the switch depth down
+returns: The earth pressure coefficient K at each depth.
+
+[lateral_stress]
+effective_vertical_stress: Effective vertical stress σ′v (a single value or a column)
+coefficient: Earth pressure coefficient K
+cohesion: Soil cohesion c
+passive: Optional; TRUE for the passive form; default active
+returns: Effective lateral stress K σ′v − 2c√K (active) or K σ′v + 2c√K (passive), elementwise.
+notes: Not clipped: a negative active value marks the tension zone, to be clipped separately if needed.
+
+[mse_base_loads]
+wall: The MSE wall block (mse_wall_input order)
+soils: The MSE soils block (mse_soils_input order, one column per zone)
+returns: Labelled table: the unfactored forces W, Q, F1, F2 (mse_external_forces), then V, H, MR and MO about the toe, ready for base_stability.
+
+[mse_checks]
+internal: The table returned by mse_internal_stability_lrfd
+external: The table returned by mse_external_stability_lrfd
+wall: The MSE wall block (mse_wall_input order)
+criteria: Optional column of required factors of safety {rupture; pullout; sliding; overturning; bearing} (ASD); omitted = LRFD (all ratios compared with 1)
+returns: Labelled table, one row per check (tension, pullout, required length, sliding, overturning, eccentricity, bearing) with the value, the sense (<= or >=), the limit and "OK" or "NOT OK". In LRFD the overturning row is left out and the eccentricity limit is L/3 (L/6 in ASD).
+
+[mse_external_forces]
+wall: The MSE wall block (mse_wall_input order)
+soils: The MSE soils block (mse_soils_input order)
+returns: Labelled table of the unfactored forces on the reinforced block: weight W = γ H L, surcharge Q = q L, retained soil thrust F1 = Ka γb H²/2, surcharge thrust F2 = Ka q H.
+
+[mse_external_stability_lrfd]
+wall: The MSE wall block (mse_wall_input order)
+soils: The MSE soils block (mse_soils_input order)
+scenario: Optional LRFD scenario block (mse_scenario_input order); omitted = all factors 1 (ASD forces)
+returns: Labelled table of 19 rows: W, Q, F1, F2, then sliding resistance, force and ratio, overturning and resisting moments and their ratio, eccentricity, the bearing load, eccentricity and effective width, the Vesic bearing capacity, the bearing pressure and the bearing ratios.
+notes: Ratios are capacity/demand (CDR); a value of 1 or more satisfies the check.
+
+[mse_factor]
+scenario: The LRFD scenario block (mse_scenario_input order)
+name: Name of the factor: γEV max, γEV min, γEH, γq H, γq V, φT, φPO, φS or φB
+rtype: Optional reinforcement type for a blank φT: strip 0.75, grid 0.65, other 0.9
+returns: The value of the load or resistance factor. γq H and γq V are 1.75 for a live surcharge, otherwise γEH and γEV max.
+
+[mse_internal_stability_lrfd]
+wall: The MSE wall block (mse_wall_input order)
+soils: The MSE soils block (mse_soils_input order)
+reinforcement: The MSE reinforcement block (mse_reinforcement_input order); per-layer Sv and R may continue across the row
+scenario: Optional LRFD scenario block; omitted = ASD (all factors 1)
+detail: Optional; TRUE adds the columns Sv, Kr, σH, la, F*, Le req and strength
+FS_pullout: Optional factor of safety on pullout (ASD); default 1
+returns: Labelled table, one row per reinforcement level: depth z, maximum tension T, tension ratio, required length L req, pullout ratio and σv (and the detail columns).
+
+[mse_reinforcement_input]
+system: Optional unit system for the labels: "SI" (default) or "US"
+output: Optional: "labels" (default), "keys", "units", "descriptions", "defaults" or "fields"
+returns: The labels of the reinforcement block (type, Sv, R, SH, b, F*, Le min, layout, method, zone shape, q in pullout, α), or the part of its table asked for.
+
+[mse_scenario_input]
+system: Optional unit system for the labels: "SI" (default) or "US"
+output: Optional: "labels" (default), "keys", "units", "descriptions", "defaults" or "fields"
+returns: The labels of the LRFD scenario block (surcharge type, γEV max, γEV min, γEH, φT, φPO, φS, φB, with their defaults), or the part of its table asked for.
+
+[mse_soil]
+soils: The MSE soils block (mse_soils_input order, one column per zone)
+zone: "fill", "retained" or "foundation"
+name: Property key: "γ", "φ", "c" or "Cu"
+returns: The property of the zone. A blank retained value takes the fill value.
+
+[mse_soils_input]
+system: Optional unit system for the labels: "SI" (default) or "US"
+output: Optional: "labels" (default), "keys", "units", "descriptions", "defaults" or "fields"
+returns: The labels of the soils block (Soil, γ, φ, c, Cu), one column of values per zone (reinforced fill, retained, foundation), or the part of its table asked for.
+
+[mse_wall_input]
+system: Optional unit system for the labels: "SI" (default) or "US"
+output: Optional: "labels" (default), "keys", "units", "descriptions", "defaults" or "fields"
+returns: The labels of the wall block (H, L, q, Df, δ, q resists, system), or the part of its table asked for.
+
+[mse_wall_plot]
+internal: The table returned by mse_internal_stability_lrfd
+external: The table returned by mse_external_stability_lrfd (LRFD) or mse_base_loads (ASD)
+wall: The MSE wall block (mse_wall_input order)
+soils: The MSE soils block (mse_soils_input order)
+reinforcement: The MSE reinforcement block (mse_reinforcement_input order)
+scale: Optional scale of the force arrows; blank or omitted = automatic
+returns: Plot table {x, y, label} for an XY scatter chart: the wall and reinforced block, the reinforcement levels, the active zone, the forces W, Q, F1, F2, the sliding resistance and the base pressure.
+
+[mse_zone_shape]
+reinforcement: The MSE reinforcement block (mse_reinforcement_input order)
+returns: The shape of the active zone: the "zone shape" entered in the block, otherwise "rankine" for the rankine method and for geosynthetics with the simplified method, and "bilinear" for the others.
+
+[pile_shaft_alpha_Reese]
+undrained_strengths: Undrained shear strength Su (a single value or a column)
+atmospheric_pressure: Atmospheric pressure pa, in the units of Su (101.3 kPa, 2116 psf)
+returns: Unit shaft friction f = α Su, with α = 0.55 for Su/pa ≤ 1.5, decreasing linearly to 0.45 at Su/pa = 2.5 and constant beyond (Reese and O'Neill).
+
+[pile_shaft_alpha_Terzaghi]
+undrained_strengths: Undrained shear strength Su (a single value or a column)
+atmospheric_pressure: Atmospheric pressure pa, in the units of Su
+returns: Unit shaft friction f = α Su, with α from the Terzaghi, Peck and Mesri curve fitted in Su/pa (at most 1).
+
+[pile_shaft_beta_Burland]
+friction_angles: Effective friction angle φ′ (deg) (a single value or a column)
+effective_stresses: Effective vertical stress σ′v at the same depths
+returns: Unit shaft friction f = β σ′v with β = (1 − sin φ′) tan φ′ (Burland 1973, normally consolidated soil).
+
+[pile_shaft_beta_Fellenius]
+friction_angles: Effective friction angle φ′ (deg) (a single value or a column)
+effective_stresses: Effective vertical stress σ′v at the same depths
+soil_types: Soil type at each depth: "clay", "silt", "sand" or "gravel"
+returns: Unit shaft friction f = β σ′v, with β interpolated in φ′ within the Fellenius (2014) range of the soil type: clay 0.15–0.35, silt 0.25–0.5, sand 0.3–0.9, gravel 0.35–0.8. #N/A for another soil type.
+
+[pile_shaft_beta_Meyerhof]
+earth_pressure_coefficients: Lateral earth pressure coefficient K along the shaft (depends on installation)
+interface_friction_angles: Pile-soil interface friction angle δ (deg)
+effective_stresses: Effective vertical stress σ′v at the same depths
+returns: Unit shaft friction f = K tan δ σ′v.
+
+[pile_shaft_beta_Reese]
+depths: Depth z below the ground surface (a single value or a column)
+effective_stresses: Effective vertical stress σ′v at the same depths
+blow_counts: Optional SPT N60 at the same depths; omitted = 15 (no reduction)
+in_feet: Optional; TRUE when the depths are in feet
+returns: Unit shaft friction f = β σ′v for drilled shafts in sand (O'Neill and Reese 1999): β = 1.5 − 0.245√z (z in m), limited to 0.25–1.2, and multiplied by N60/15 when N60 < 15.
+
+[pile_shaft_capacity]
+depths: Column of depths where the unit shaft friction is known
+shaft_frictions: Column of unit shaft friction f at those depths (from any pile_shaft_ function)
+perimeter: Pile perimeter p
+top_depth: Depth where the shaft resistance starts
+bottom_depth: Depth where it ends (usually the pile tip)
+returns: Shaft capacity Qs = p ∫ f dz from top_depth to bottom_depth, with f interpolated linearly between the given depths.
+
+[pile_tip_Fellenius]
+friction_angles: Effective friction angle φ′ (deg) at the tip (a single value or a column)
+effective_stresses: Effective vertical stress σ′v at the tip
+soil_types: Soil type: "clay", "silt", "sand" or "gravel"
+returns: Unit tip resistance q = Nt σ′v, with Nt from pile_tip_Fellenius_factor.
+
+[pressure_force_moment]
+depths: Column of depths, increasing
+pressures: Column of pressures at those depths (linear between them)
+reference_depth: Depth of the point the moment is taken about
+returns: Row {F, M}: the resultant force (area under the pressure profile) and its moment about the reference depth.
+notes: The point of application is at depth reference_depth + M/F.
+
+[profile_add_roots]
+depths: Column of depths of a piecewise-linear profile
+values: Column of the profile values at those depths
+returns: Column of the depths, sorted and without duplicates, with the depths where the profile crosses zero added.
+notes: Use it before clipping negative pressures, so the clipped profile keeps its exact shape.
+
+[profile_nodes]
+top_depth: Top of the profile
+bottom_depth: Bottom of the profile
+event_depths: Depths where a quantity jumps (layer tops, water table, rotation point, …); depths outside the range are ignored
+epsilon: Optional small offset; default 10⁻⁶ × the largest depth
+returns: Column of depths, strictly increasing: the two ends and, for each event depth inside, the pair (t − ε, t), so a profile can show the value just above and just below a jump.
+
+[profile_step]
+depths: The depth(s) where the value is wanted
+tops: Column of the layer top depths, increasing
+values: Column of the value in each layer
+returns: The value of the layer each depth falls in (the layer with the last top ≤ depth).
+
+[props_at_depth]
+depths: The depth(s) where the soil properties are wanted
+soil_layers: The soil block, one row per layer (soil_layers_input order)
+returns: For each depth, the row of the soil block of the layer it falls in. A depth at a layer top takes the layer below.
+
+[segment_force_moment]
+points: Points {x, y} along the wall face, listed from the top down, soil on the left
+stresses: Stresses {σn, τ} at those points (normal stress and shear stress), linear between points
+pivot: Point {x, y} the moment is taken about
+returns: Labelled table: the force {Fx, Fy}, the moment about the pivot (counterclockwise positive) and the point of application {x, y} on the wall face.
+notes: Pairs with stress_profile_inclined, whose x, y, σn and τ columns give the points and stresses.
+
+[shear_moment]
+depths: Column of depths
+pressures: Column of pressures at those depths (linear between them)
+subdivisions: Number of subdivisions of each segment
+returns: Table without header, columns: depth, pressure, shear V and moment M, both starting at 0 at the top depth.
+notes: Helper of shear_moment_profile.
+
+[sheetpile_anchored_design_input]
+system: Optional unit system for the labels: "SI" (default) or "US"
+returns: The 9 labels of the input block of sheetpile_anchored_design: excavation depth H, anchor depth, water table on the retained and excavated sides, tension cracks, surcharge q, units, FSp on passive resistance, and steady seepage.
+
+[sheetpile_cantilever_design_input]
+system: Optional unit system for the labels: "SI" (default) or "US"
+returns: The 7 labels of the input block of sheetpile_cantilever_design: excavation depth H, water table on the retained and excavated sides, tension cracks, surcharge q, units and FSp on passive resistance.
+
+[sheetpile_net_pressure]
+retained: The stress_profile table (with header) of the retained side, depths from the top of the wall
+excavated: The stress_profile table (with header) of the excavated side, depths from the excavation level or from the top of the wall
+excavation_depth: Excavation depth H
+rotation_depth: Optional depth of the point of rotation; below it the active and passive sides swap. Omitted = no swap (anchored wall)
+passive_safety_factor: Optional factor of safety FSp dividing the passive stresses; default 1
+tension_cracks: Optional; TRUE sets the negative active stresses on the retained side to 0; default FALSE
+water_pressure: Optional table {z, u retained, u excavated} (from water_pressure_profile) to add the net water pressure
+returns: Table with header {z, σh′ retained, σh′ excavated, Net pressure}, net pressure = retained − excavated (+ net water pressure).
+
+[soil_field]
+soil_layers: The soil block, one row per layer (soil_layers_input order), or rows of it
+key: Key of the column: "Top depth", "Soil", "γ", "γsat", "φ", "c", "K0", "Ka", "Kp", "α" or "β"
+returns: The column of that property, one value per layer.
+notes: Shortcut for field_value(soil_layers, soil_layers_input(, "fields"), key).
+
+[soil_layers_block]
+block: The soil values in the sheet, one row per layer, in soil_layers_input column order (without labels)
+returns: The block, filled out to all the soil keys: blanks become 0 and missing columns at the right are added as 0. A message if the block has more columns than there are keys.
+notes: For a block with one column per layer, pass TRANSPOSE(block).
+
+[soil_layers_input]
+system: Optional unit system for the labels: "SI" (default) or "US"
+output: Optional: "labels" (default), "keys", "units", "descriptions", "defaults" or "fields"
+returns: Row of the labels of the soil block (Top depth, Soil, γ, γsat, φ, c, K0, Ka, Kp, α, β, with their units), or the part of its table asked for. "fields" returns the table with keys across, for field_value.
+
+[soil_vertical_stress]
+depths: Depth(s) below the ground surface
+layers: The soil block (soil_layers_input order)
+water_table: Optional depth of the water table; blank or omitted = no water
+surcharge: Optional uniform surcharge on the ground q; default 0
+water_unit_weight: Optional unit weight of water γw; default 9.81 (kN/m³)
+returns: For each depth, the row {σv, u, σ′v}: total vertical stress, hydrostatic pore pressure and effective vertical stress, under level ground.
+
+[soil_vertical_total_stress]
+depths: Depth(s) below the ground surface
+soil_layers: The soil block (soil_layers_input order)
+water_table: Optional depth of the water table; blank or omitted = no water
+surcharge: Optional uniform surcharge q; default 0
+returns: Total vertical stress σv = q + Σ γ × (thickness above the water table) + Σ γsat × (thickness below), at each depth.
+
+[SPT_correlation_friction]
+blow_counts: SPT blow count N (a single value or a column)
+author: Correlation: "peck", "schmertman" or "hatanaka"
+effective_vertical_stress: Effective vertical stress σ′v; needed for schmertman, and for hatanaka (in kPa)
+atmospheric_pressure: Atmospheric pressure pa, in the units of σ′v; needed for schmertman
+returns: Friction angle φ (deg). #N/A when a needed stress is missing; 0 for an unknown author.
+
+[stress_profile]
+depth: Bottom depth of the profile (nodes are made at layer tops, water table and rotation depth), or a column of depths
+soil_layers: The soil block (soil_layers_input order)
+state: "rest", "active" or "passive" for lateral stresses; "beta" (f = β σ′v) or "alpha" (f = α c) for pile shaft friction
+rotation_depth: Optional depth below which active and passive swap (for example the rotation point of a sheet pile)
+water_table: Optional depth of the water table; blank or omitted = no water
+surcharge: Optional uniform surcharge q; default 0
+water_unit_weight: Optional unit weight of water γw; default 9.81
+pore_pressure: Optional table {z, u} of pore pressures replacing the hydrostatic ones (for example with seepage)
+ground_depth: Optional depth of the ground surface (for example the excavation level); default 0
+returns: Table with header {z, σv, u, σv′, K, σh′, σh}. For beta and alpha the last three columns are {β or α, f, f}.
+notes: Lateral stresses use the K0, Ka or Kp of the soil block and lateral_stress (cohesion ignored at rest). Above ground_depth the effective stresses are 0.
+
+[stress_profile_inclined]
+depth: Bottom depth of the profile, or a column of depths
+soil_layers: The soil block (soil_layers_input order)
+state: "active" or "passive"
+wall_angle: Angle of the wall face from the horizontal (deg); 90 = vertical
+slope_angle: Slope of the ground surface (deg) (infinite slope)
+water_table: Optional depth of the water table; blank or omitted = no water. Seepage is taken parallel to the slope
+surcharge: Optional uniform surcharge q; default 0
+water_unit_weight: Optional unit weight of water γw; default 9.81
+top_point: Optional point {x, y} of the top of the wall; default {0, 0}
+returns: Table with header {z, s, x, y, σv, u, σn′, σn, τ}: depth, distance along the wall, coordinates of the point, vertical stress, pore pressure, effective and total normal stress, and shear stress on the wall (Rankine, from Mohr's circle).
+
+[vertical_effective_stress]
+depths: Depth(s) below the ground surface
+soil_layers: The soil block (soil_layers_input order)
+water_table: Optional depth of the water table; blank or omitted = no water
+water_unit_weight: Optional unit weight of water γw; default 9.81 (62.4 in US units)
+returns: Effective vertical stress σ′v at each depth.
+
+[wall_plot]
+geometry: The geometry block (wall_plot_geometry_input order)
+stresses: The table returned by stress_profile for the back of the wall
+resultant: The table returned by base_resultant (last column: V, H, MR, MO)
+returns: Chart data {label, x, y} for a wall under Rankine loads (base pressure, lateral and water pressure profiles, resultant), through wall_plot_rankine.
+
+[wall_plot_coulomb]
+geometry: The geometry block (wall_plot_geometry_input order)
+loads: The loads block (wall_plot_coulomb_input order)
+returns: Chart data {label, x, y} for Coulomb loads: base pressure, resultant on the base, active thrust, force polygon and failure wedge.
+
+[wall_plot_coulomb_input]
+system: Optional unit system for the labels: "SI" (default) or "US"
+returns: The 12 labels of the loads block of wall_plot_coulomb: qmax, qmin, eccentricity e, base resultant (horizontal, vertical), active thrust (horizontal, vertical, x, y), wedge length on the backfill, wedge weight W and surcharge force Q.
+
+[wall_plot_geometry]
+geometry: The geometry block (wall_plot_geometry_input order)
+returns: Chart data {label, x, y} for the wall drawing: wall outline and centroid, soil block above the heel and its centroid.
+
+[wall_plot_geometry_input]
+system: Optional unit system for the labels: "SI" (default) or "US"
+returns: The 7 labels of the geometry block: footing width B, wall height H (with footing), footing thickness, stem thickness at top, toe recess of the stem, back face inclination of a gravity wall (blank = cantilever) and backfill slope.
+
+[wall_plot_rankine]
+geometry: The geometry block (wall_plot_geometry_input order)
+loads: The loads block (first 5 rows of wall_plot_rankine_input)
+profile: The lateral pressure profile, one column per depth: rows z, σh′ and u
+returns: Chart data {label, x, y} for Rankine loads: base pressure, lateral and water pressure profiles, resultant on the base.
+
+[wall_plot_rankine_input]
+system: Optional unit system for the labels: "SI" (default) or "US"
+returns: The labels of the loads block of wall_plot_rankine: qmax, qmin, eccentricity e, base resultant (horizontal, vertical), then the rows of the pressure profile (z, σh′, u).
+
+[wall_polygon]
+width: Footing width B
+height: Wall height H, footing included
+footing_thickness: Footing thickness
+stem_thickness: Stem thickness
+toe_recess: Distance from the toe to the front of the stem
+returns: Wall outline {x, y} (8 points, closed) of a cantilever wall, toe at the origin.
+
+[wall_soil_block]
+width: Footing width B
+height: Wall height H, footing included
+footing_thickness: Footing thickness
+stem_thickness: Stem thickness
+toe_recess: Distance from the toe to the front of the stem
+returns: Outline {x, y} (4 points) of the soil block resting on the heel, between the back of the stem and the end of the footing.
+
+[water_pressure_profile]
+wall_depth: Total depth of the wall, from its top to the toe
+water_retained: Depth of the water table on the retained side, from the top of the wall
+water_excavated: Depth of the water table on the excavated side, from the top of the wall
+seepage: Optional; TRUE for steady seepage under the toe (Burland, Potts and Walsh: u linear on each side to the same value at the toe); default hydrostatic
+water_unit_weight: Optional unit weight of water γw; default 9.81
+returns: Table with header {z, u retained, u excavated, net u}, z from the top of the wall.
+
 # ---------------------------------------------------------------- geolabXL 0.4 (2026-11-16)
