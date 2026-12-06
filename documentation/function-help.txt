@@ -28,31 +28,15 @@ footing_length: Optional length; omitted or 0 selects a strip footing
 footing_depth: Optional embedment depth, default 0
 eccentricity_width: Optional eccentricity across B, default 0
 eccentricity_length: Optional eccentricity across L, default 0
-factors_used: Optional factor selector: "sdi" (default) applies shape and depth factors; "s" applies shape only; omit a letter to disable that factor
-output_type: Optional output: 0 (default) returns total capacity; 1 returns a breakdown table; 2 returns the three capacity terms
 returns: Vertical ultimate bearing pressure, a calculation table, or a three-row vector of cohesion, surcharge and soil-weight contributions.
 notes: Version 0.22 changes the argument order: author comes first. Earlier calls beginning with cohesion must be revised. This function handles vertical loads; use bearing_capacity_inclined for inclined loads.
 notes: Uses effective footing width for the soil-weight load term and effective width/length ratio for shape factors. Depth factors use original D/B. All terms use consistent units; for kN and metres the result is kPa.
 notes: Supply positive effective footing dimensions. A strip footing uses unit out-of-plane length. This evaluates an ultimate capacity relation; apply the safety/design factors appropriate to your calculation separately.
 
-[bearing_depthFactors]
-depth_width_ratio: Depth ratio D/B
-friction_angle: Friction angle φ (degrees)
-author: Method: "terzaghi", "prandtl", "meyerhof", "hansen", "vesic" or "ec7"
-returns: Column {dc; dq; dγ}.
-
 [bearing_factors]
 friction_angle: Friction angle φ (degrees)
 author: Method: "terzaghi", "prandtl", "meyerhof", "hansen", "vesic" or "ec7"
 returns: Column {Nc; Nq; Nγ}.
-
-[bearing_shapeFactors]
-width_length_ratio: Effective width/length ratio; 0 represents a strip footing
-friction_angle: Friction angle in degrees
-author: terzaghi, prandtl, meyerhof, hansen, vesic or ec7
-circular: Optional; supplying any value selects the Terzaghi circular footing, sγ = 0.6
-returns: Three-row vector {sc; sq; sγ} for the chosen bearing method.
-notes: Updated method-specific shape expressions include Meyerhof low-friction behavior, Hansen/Vesic undrained sc=1+0.2*BL, and EC7 shape factors. Supplying circular is significant even when its value is FALSE.
 
 [bearing_Skempton]
 depth_width_ratio: Depth ratio D/B (capped at 6)
@@ -139,55 +123,20 @@ returns: Average degree of consolidation U (fraction).
 X: Angle (degrees)
 returns: cos(X).
 
-[Coulomb_cohesiveforces]
-t: Trial wedge (slip) angle (radians)
-phi: Friction angle φ (degrees)
-alpha: Wall inclination α (degrees; 90 = vertical)
-beta: Backfill slope β (degrees)
-delta: Wall friction angle δ (degrees)
-g: Unit weight γ (kN/m³)
-h: Wall height H (m)
-coh_: Cohesion c (kPa), optional, default 0
-returns: Column {W; R; P; Cs; Cw; z0; K}: wedge weight, soil reaction, wall thrust, cohesion forces on slip plane and wall, tension-crack depth, coefficient. Forces per unit length.
-notes: t is in radians while the other angles are in degrees.
-
-[Coulomb_forces]
-t: Trial wedge (slip) angle (radians)
-phi: Friction angle φ (degrees)
-alpha: Wall inclination α (degrees; 90 = vertical)
-beta: Backfill slope β (degrees)
-delta: Wall friction angle δ (degrees)
-g: Unit weight γ (kN/m³)
-h: Wall height H (m)
-returns: Column {W; R; P; K}, forces per unit wall length.
-notes: Coulomb_cohesiveforces with zero cohesion (its rows W, R, P, K).
-
 [coulomb_K]
-phi: Friction angle φ (degrees)
-alpha: Wall inclination α (degrees; 90 = vertical)
-beta: Backfill slope β (degrees)
-delta: Wall friction angle δ (degrees)
 passive: Omit for active Ka; any value gives passive Kp
 returns: Coulomb Ka or Kp.
 notes: Supplying passive (even FALSE) selects Kp; only its presence matters.
 
 [Coulomb_maximum]
-a_: Lower search bound (any value on the first call)
-b_: Upper search bound (any value on the first call)
 phi: Friction angle φ (degrees)
 alpha: Wall inclination α (degrees; 90 = vertical)
 beta: Backfill slope β (degrees)
 delta: Wall friction angle δ (degrees)
-g: Unit weight γ (kN/m³)
 h: Wall height H (m)
-iter_: Leave empty (internal iteration counter)
 returns: Column {critical slip angle (degrees); W; R; P; K}.
 
 [coulomb_theta]
-phi: Friction angle φ (degrees)
-alpha: Wall inclination α (degrees; 90 = vertical)
-beta: Backfill slope β (degrees)
-delta: Wall friction angle δ (degrees)
 returns: Critical slip angle (degrees).
 
 [cutline]
@@ -277,9 +226,6 @@ depth: Depth (m)
 returns: Row {label, σy/q, σx/q, τxy/q}; q is the maximum pressure.
 
 [Interpolate]
-X: Value(s) at which to interpolate
-Xa: Column of known x values (increasing or decreasing)
-Ya: Column of known y values
 mode: "linear" (default), "logx", "logy" or "logxy"
 outside: Omit for #N/A outside the table, "extrapolate" or "clamp"
 returns: Interpolated y, one per X.
@@ -301,12 +247,6 @@ polygon: Block vertices (two columns x, y)
 unit_weight: Unit weight γ (kN/m³)
 point: Point {x, y} about which the moment is taken
 returns: Row {W, M} per unit thickness.
-[pressure_forceMoment]
-d: Column of depths (m)
-p: Column of pressures (kPa)
-d0: Depth of the moment centre (m)
-returns: Row {F (kN/m), M (kN·m/m)}.
-
 [Rankine_K]
 phi: Friction angle φ (degrees)
 beta: Backfill slope β (degrees)
@@ -335,14 +275,6 @@ author: "bowles", "meyerhof" or "terzaghi"
 returns: Allowable bearing pressure (kPa) with N averaged from D to D + B.
 
 [SPT_BurlandBurbidge_settlement]
-z: Column of depths (m)
-N: Column of SPT N values
-q: Applied pressure (kPa)
-B: Footing width (m)
-LB: Ratio L/B, optional (shape correction)
-D_: Footing depth (m), optional, default 0
-H: Thickness of the compressible layer (m), optional (thin-layer correction)
-sc: Preconsolidation pressure σ'p (kPa), optional
 returns: Settlement (mm) = fs·fl·B^0.7·Ic·q'.
 
 [SPT_correction_depth]
@@ -501,13 +433,6 @@ qn: Net applied pressure
 g: Unit weight above footing level
 returns: Schmertmann strain influence factor Iz at each depth.
 
-[interpolate_table]
-x: Value along the first row of the table
-Y: Value along the first column of the table
-XY: Table: x values in row 1, y values in column 1 (ascending), data inside
-returns: Bilinear interpolation at (x, Y).
-notes: As in the LAMBDA, the fourth corner uses INDEX(Za, r+1, c) like another corner; it was probably meant to be INDEX(Za, r, c+1). Check results near table cells.
-
 [intersection_polyline_circle]
 pline: Polyline vertices (two columns x, y)
 center: Circle centre {x, y}
@@ -540,20 +465,6 @@ perimeter: Pile perimeter (m)
 pile_length: Pile length (m)
 pile_type: "steel", "concrete" or "timber"
 returns: Labelled table: ultimate, shaft and tip capacity, average fs and qc.
-
-[pile_shaft_alpha]
-depths: Column of depths (m)
-undrained_strengths: Column of undrained shear strengths (kPa)
-atmospheric_pressure: Atmospheric pressure (kPa, about 101)
-perimeter: Pile perimeter (m)
-pile_length: Pile length (m)
-author: "terzaghi" or "reese"
-returns: Ultimate shaft resistance (kN).
-
-[pile_shaft_alpha_factor]
-normalized_strength: Normalized strength Su/pa
-author: "terzaghi" or "reese"
-returns: Adhesion factor α.
 
 [pile_shaft_lambda_factor]
 pile_length: Pile length (m, or ft if in_feet is supplied)
@@ -731,20 +642,6 @@ n: Number of slices (same as in slope_slices)
 returns: Two columns {x, y} tracing every slice boundary base-top-base, joined along the slip circle; plot as a scatter with lines.
 notes: Uses the same slice boundaries as slope_slices, so the chart shows exactly the slices analysed.
 
-[SPT_depthCorrection]
-s: Effective vertical stress σ'v (kPa)
-returns: Overburden correction CN, at most 2.
-
-[pile_capacity_alpha]
-strength_table: Two-column table {depth (m), Su (kPa)}
-atmospheric_pressure: Atmospheric pressure (kPa)
-tip_area: Pile tip area (m²)
-perimeter: Pile perimeter (m)
-pile_length: Pile length (m)
-author: "terzaghi" or "reese"
-top_depth: Depth of the pile top (m), optional, default 0
-returns: Labelled column {ultimate; shaft; tip} (kN), tip = 9·Su·A.
-
 [pile_capacity_CPT_LCPC]
 cpt_table: Table {depth (m), qc (MPa), soil}
 tip_area: Pile tip area (m²)
@@ -752,15 +649,6 @@ perimeter: Pile perimeter (m)
 pile_length: Pile length (m)
 pile_type: Pile type ("drilled", "cast", "steel", "concrete")
 returns: Labelled table: ultimate, shaft, tip, average qc at the tip, average qs, kc.
-
-[pile_capacity_Fellenius]
-soil_table: Table {depth (m), φ (degrees), σ'v (kPa), soil ("clay", "silt", "sand", "gravel")}
-tip_area: Pile tip area (m²)
-perimeter: Pile perimeter (m)
-pile_length: Pile length (m)
-top_depth: Depth of the pile top (m), optional, default 0
-returns: Labelled column {ultimate; shaft; tip} (kN).
-notes: Depths outside the table give #N/A. β from pile_shaft_Fellenius_factor and Nt from pile_tip_Fellenius_factor; an unknown soil type contributes 0.
 
 [pile_capacity_PMT_LCPC]
 pmt_table: Table {depth (m), pl (MPa), σv, soil}
@@ -771,18 +659,11 @@ pile_type: Pile installation type
 returns: Labelled column {ultimate; shaft; tip}.
 
 [pile_shaft_lambda]
-soil_table: Table {depth, Su, σ'v}
 perimeter: Pile perimeter
 pile_length: Pile length (m, or ft if in_feet is supplied)
 in_feet: Optional: any value means lengths are in feet
 returns: Labelled table: shaft capacity, λ, average Su and σ'v.
 notes: λ comes from pile_shaft_lambda_factor (power-law fit, 0.45); earlier versions used 0.091 + 23.37 (L_ft + 27.05)^-1.227.
-
-[pile_shaft_Fellenius_factor]
-friction_angle: Friction angle φ' (degrees), single value or column
-soil_type: "clay", "silt", "sand" or "gravel" (case and surrounding spaces ignored), single value or column
-returns: Shaft coefficient β (Fellenius 2014) for each row.
-notes: Linear in φ' between the soil's limits (clay 25-30°, silt 28-34°, sand 32-40°, gravel 35-45°), constant outside them; #N/A for an unknown soil type.
 
 [pile_shaft_PMT]
 limit_pressure: Limit pressure pl (MPa); accepts a column
@@ -893,27 +774,11 @@ friction_angle: Friction angle φ (degrees)
 returns: Rankine passive earth pressure coefficient Kp = (1 + sin φ)/(1 − sin φ) = tan²(45° + φ/2).
 notes: Rankine_K gives the active coefficient for a sloping backfill.
 
-[shearMoment]
-d: Column of depths (m)
-p: Column of pressures (kPa)
-k: Subdivisions per segment
-returns: Columns {depth, pressure, shear, moment}.
-
 [insert_node]
 table: Two columns {depth, pressure}
-zi: Depth where the table is split (m)
 returns: The table with two rows at zi (pressure interpolated), so that a concentrated load can make the shear jump there. Unchanged if zi is at the top or bottom.
 
-[shear_moment_diagram]
-depth: Column of depths (m), increasing down the table
-pressure: Column of pressures or line loads at those depths
-subdivisions: Subdivisions per segment
-point_loads: Rows {depth, force, moment}, optional
-returns: Columns {depth, pressure, shear, moment}, no header. V = M = 0 at the first row.
-
 [shear_moment_profile]
-depth: Column of depths (m), increasing down the table; repeat a depth where the pressure jumps
-pressure: Column of pressures (kPa, per metre of wall) or line loads (kN/m, for a pile)
 load_depth: Depth(s) of concentrated loads, optional (e.g. an anchor or a strut)
 load_value: Value(s) of the concentrated loads (kN or kN·m), optional
 load_type: "force" or "moment" for each load, optional
@@ -1188,20 +1053,14 @@ footing_length: Optional footing length; omitted or 0 means strip
 footing_depth: Optional embedment depth, default 0
 eccentricity_width: Optional eccentricity across B, default 0
 eccentricity_length: Optional eccentricity across L, default 0
-factors_used: Optional factor selector, default "sdi"
-output_type: Optional output: 0 returns capacity; 1 returns a breakdown table; 2 returns {ic; iq; iγ}
 load_azimuth: Optional horizontal-load azimuth in degrees for Vesic/EC7, default 0; unsupported for Meyerhof/Hansen
 adhesion: Optional adhesion for Hansen/Vesic, default cohesion; not used by Meyerhof/EC7
-edition: Optional EC7 edition, 2004 (default) or 2025
-surcharge_exponent: Optional Hansen surcharge inclination exponent, default 3
-weight_exponent: Optional Hansen soil-weight inclination exponent, default 3
 returns: Inclination-reduced ultimate bearing pressure, a calculation table, or the three inclination factors. Unsupported method/option combinations return an explanatory message.
 notes: Applies method-specific inclination factors to the vertical capacity contributions. With vertical_load omitted or 0, performs 30 fixed-point iterations at the specified H/V ratio; no convergence flag is returned.
 notes: EC7 edition 2025 modifies the soil-weight contribution and adhesion treatment. The method and edition must match the design calculation. Supply nonnegative load magnitudes and valid positive effective dimensions. This is separate from bearing_capacity, which handles vertical loads.
 
 [mse_levels]
 H: Wall height (m)
-Sv: Vertical spacing of the reinforcement (m)
 layout: Optional. 0 (default): levels at mid-height of each spacing, z = (i − 0.5)·Sv, i = 1…ROUND(H/Sv). 1: levels at z = i·Sv, plus one at z = H if the last level is above the base
 returns: A column of depths z (m), top level first.
 notes: Layout 0 is the usual textbook arrangement where each level carries its tributary spacing; layout 1 is the arrangement of Das (levels at i·Sv). For unequal spacings, type the depths in a column and pass that column to mse_internal_stability instead.
@@ -1247,20 +1106,6 @@ returns: A one-row array {type, width, SH, F*, α, C, le,min, Cu, t/St}, or a me
 notes: Keeps the reinforcement properties together so that mse_internal_stability has a short argument list.
 
 [mse_internal_stability]
-z: Depths of the levels (m), a column, e.g. mse_levels(H, Sv)
-H: Wall height (m)
-gam: Unit weight of the reinforced fill (kN/m³)
-phi: Friction angle of the reinforced fill (degrees)
-q: Uniform surcharge (kPa)
-L: Adopted reinforcement length (m)
-strength: Allowable or nominal strength per element or per m (kN), a number or a column (one per level)
-reinf: Reinforcement record from mse_reinforcement
-Sv: Optional tributary spacing (m), a number or a column; omitted or 0 uses the gaps between depths
-method: Optional earth-pressure method for mse_Kr: "rankine" (default), "simplified" or "coherent"
-shape: Optional active zone "rankine" or "bilinear"; omitted or 0: Rankine for "rankine" and for geosynthetics with "simplified", bilinear otherwise
-factors: Optional {γEV, γq, φT, φPO, FS_P}, default {1, 1, 1, 1, 1}. ASD: {1, 1, 1, 1, FS_P}; LRFD: load and resistance factors with FS_P = 1
-qpo: Optional 1 (default) to include the surcharge in the pullout resistance, 0 to exclude it
-out: Optional: 1 (default) table with headings; 2 table without headings; 0 summary
 returns: A table with columns z, Sv, σv, Kr, σH, T, Tension ratio, la, F*, Le req, L req, Pullout ratio, Strength φR; or a summary of the minimum tension ratio, minimum pullout ratio and maximum required length with their depths.
 notes: σv = γEV·γ·z + γq·q, σH = Kr·σv, T = σH·Sv·SH. Tension ratio = φT·strength/T (FS against rupture in ASD, CDR in LRFD). Pullout resistance per m of anchorage = φPO·F*·α·σ′v·C·width with σ′v = γz + qpo·q; Le req = max(le,min, FS_P·T/resistance); L req = la + Le req; Pullout ratio = resistance·(L − la)/T.
 notes: Compare the ratios with the required factor of safety (ASD) or with 1 (LRFD). Read columns with mse_get, e.g. MIN(mse_get(table, "Tension ratio")).
@@ -1301,8 +1146,6 @@ returns: A three-column array: x, y and a label for each block (Wall, Facing, Ac
 notes: Base pressure is drawn twice: uniform over B′ (Meyerhof) and trapezoidal, q = V/L·(1 ± 6e/L), or triangular when e > L/6. Select rows by their label to build chart series.
 
 [mse_get]
-tbl: A label/value range (e.g. mse_external_stability) or a table with headings (e.g. mse_internal_stability)
-key: A label ending in "=" (e.g. "F1 =") returns the value of the first row whose label contains it; any other key returns the column whose heading matches it exactly, else contains it (e.g. "Tension ratio")
 returns: A single value, a column without its heading, or "not found: key".
 notes: Lets worksheet formulas pick results by name instead of by row or column number, so they keep working if the table layout changes.
 
@@ -1436,9 +1279,6 @@ notes: Taylor construction: the initial line d = d0 + b√t goes through the mos
 elapsed_time: Elapsed times since the start of the increment (min), a column including t = 0
 dial_change: Dial changes since the start of the increment (cm), same size as t
 drainage_length: Drainage path length (cm); use 1 to get cv/H_dr² (1/min)
-skip: Optional number of first readings excluded from the fit, default 1
-n_min: Optional minimum number of readings before t_start; with fewer, all readings are fitted, default 6
-details: Optional; TRUE returns the fit values
 returns: cv (H_dr² per min). With details: {cv; d0; d100; t50; t90; t_start; rms of the fit}.
 notes: Secondary compression is located first with consolidation_creep (its t_start); Terzaghi's d0 + (d100 - d0)·U(Tv) is then fitted by least squares to the readings before t_start.
 notes: If t_start is detected late, creep readings enter the fit and cv is underestimated; compare with the log-time and square-root-time results.
@@ -1451,11 +1291,6 @@ ruler_span: Length of the ruler in log cycles, default 0.5
 leveling_fraction: Fraction of the range of ruler slopes that marks where the ruler levels off, default 0.2
 returns: Column {Cαε; slope per log cycle; readings on the creep line; t where it starts; d on the line there}.
 
-[geolab_version]
-returns: Text with the GeoLabXL version and release date, for example "GeoLabXL 0.1 (2026-11-05)".
-notes: Separate from geoXL's version(), so a workbook can carry both libraries.
-
-# ---------------------------------------------------------------- geolabXL 0.4 (2026-11-16)
 [ASTM_tree_chart]
 trees: Table of the decision trees of ASTM D2487 (sheet of the classification workbook)
 symbol: Group symbol of the soil, e.g. CL or SW-SM
@@ -1979,58 +1814,6 @@ y: y coordinate (first, unlike ATAN2)
 x: x coordinate
 returns: Angle in degrees, between -180 and 180.
 
-[layer_value]
-depths: Column of depths (any length unit)
-layer_tops: Depth of the top of each layer (same unit), in any order
-layer_values: Value of each layer: a name (e.g. "sand") or a number (e.g. unit weight)
-returns: Column with the value of the layer containing each depth.
-notes: A depth equal to a layer top belongs to that layer; depths above the first top give #N/A.
-
-[soil_property]
-properties: Soil property table
-key: Property name
-depths: Column of depths
-returns: Column of the property at each depth.
-notes: At a repeated depth (a layer boundary listed twice) the first value comes from the layer above.
-
-[soil_layers]
-properties: Soil property table with keys (e.g. depth_top, bulk_unit_weight) in its first row or first column
-returns: One row per layer with the keys in the first row.
-
-[soil_column]
-properties: Soil property table (by rows or by columns)
-key: Property name, e.g. "depth_top"
-returns: Column of the property, one value per layer.
-
-[soil_vertical_stress_profile]
-depths: Column of depths
-properties: Soil property table with depth_top, bulk_unit_weight and optionally saturated_unit_weight
-water_table: Depth of the water table
-surcharge: Surcharge at the ground surface
-water_unit_weight: Unit weight of water
-ground_surface: Depth of the ground surface, or FALSE for the top of the first layer
-returns: Three columns {total vertical stress, pore pressure, effective vertical stress}.
-notes: Uses bulk_unit_weight below the water table when saturated_unit_weight is missing; #N/A where a unit weight is missing.
-
-[soil_stress_profile]
-depths: Column of depths
-properties: Soil property table (Ka, Kp, K0 and cohesion as needed)
-state: Optional "rest" (default), "active" or "passive"
-water_table: Optional depth of the water table; default below the profile
-surcharge: Optional surcharge; default 0
-water_unit_weight: Optional; default 9.81
-ground_surface: Optional depth of the ground surface
-returns: Labelled table {sigma_v total, u, sigma_v' effective, sigma_h' effective, sigma_h total}.
-
-[depth_doubled]
-depths: Column of depths
-returns: Sorted column with every interior depth repeated.
-
-[depth_from_elevation]
-elevations: Column of elevations
-reference_elevation: Optional reference elevation; default the first elevation
-returns: Column of depths below the reference.
-
 [soil_total_stress_profile]
 depths: Column of depths, increasing (a depth may repeat)
 unit_weight: Column of unit weights, one per depth
@@ -2038,13 +1821,6 @@ surcharge: Optional surcharge at the first depth; default 0
 returns: Column of total vertical stresses.
 
 [sheetpile_anchored_design]
-excavation_depth: Excavation depth H
-anchor_depth: Depth of the anchor
-unit_weight: Soil unit weight
-friction_angle: Friction angle (deg)
-cohesion: Cohesion
-passive_safety_factor: Factor FSp dividing the passive stresses
-embedment_safety_factor: Optional factor FSe on the toe depth; default 1
 returns: Column {toe depth; anchor force per unit length; design length}.
 notes: Newton iterations from a toe depth of 1.6 H.
 
@@ -2058,12 +1834,6 @@ toe_depth: Depth of the toe
 returns: Three rows {depth, net pressure}.
 
 [sheetpile_cantilever_design]
-excavation_depth: Excavation depth H
-unit_weight: Soil unit weight
-friction_angle: Friction angle (deg)
-cohesion: Cohesion
-passive_safety_factor: Factor FSp dividing the passive stresses
-embedment_safety_factor: Optional factor FSe on the toe depth; default 1
 returns: Column {rotation depth; toe depth; design length}, #N/A if no valid solution.
 
 [sheetpile_cantilever_pressure]
@@ -2076,40 +1846,7 @@ rotation_depth: Depth of the rotation point
 toe_depth: Depth of the toe
 returns: Two columns {depth, net pressure}.
 
-[sheetpile_cantilever_profile_design]
-properties: Soil property table
-excavation_depth: Excavation depth H
-water_retained: Optional water table on the retained side
-water_excavated: Optional water table on the excavated side
-crack: Optional TRUE to allow tension cracks
-surcharge: Optional surcharge
-water_unit_weight: Optional; default 9.81
-passive_factor: Optional factor dividing the passive stresses; default 1
-embedment_factor: Optional factor FSe on the embedment; default 1
-returns: Column {rotation depth; toe depth; design length}, #N/A if no valid solution.
-
-[sheetpile_depth_profile]
-properties: Soil property table
-excavation_depth: Excavation depth H
-wall_depth: Depth of the wall toe
-rotation_depth: Optional depth of the rotation point
-water_retained: Optional water table on the retained side
-water_excavated: Optional water table on the excavated side
-returns: Column of depths with interior depths doubled.
-
-[sheetpile_lateral_stress_profile]
-depth: Column of depths
-properties: Soil property table
-excavation_depth: Excavation depth H
-rotation_depth: Optional depth of the rotation point
-passive_safety_factor: Optional; default 1
-water_retained: Optional water table on the retained side
-water_excavated: Optional water table on the excavated side
-surcharge: Optional surcharge
-returns: Labelled table of active and passive stresses on each side and the net pressure.
-
 [sheetpile_pressure_profile]
-properties: Soil property table (depth_top, unit weights, Ka, Kp, cohesion)
 excavation_depth: Excavation depth H
 wall_depth: Depth of the wall toe
 water_retained: Optional water table on the retained side
@@ -2212,12 +1949,6 @@ bias_L: Live load bias
 cov_L: COV of the live load
 returns: Resistance factor phi.
 
-[strain_element]
-displacement_gradient: 2x2 displacement gradient
-orientation: Orientation of the face normal (deg)
-magnification: Scale factor applied to the displacements for the chart
-returns: Header, 5 corner points {x, y} of the deformed element, then normal strain, half shear strain and rotation.
-
 [strain_face_element]
 strain: 2x2 strain matrix
 orientation: Orientation of the face normal (deg)
@@ -2264,22 +1995,6 @@ width: Width along y
 x0: Optional x of the first corner; default 0
 y0: Optional y of the first corner; default 0
 returns: Header {x, y} and 5 points.
-
-[wall_plot_data]
-dims: Column {B; H; tf; ttop; toe} (add the back angle for a gravity wall)
-qmax: Optional maximum base pressure
-qmin: Optional minimum base pressure
-e: Optional eccentricity of the resultant
-Rxy: Optional resultant {Rx, Ry}
-Pa: Optional active thrust {Px, Py}
-Pa_xy: Optional point of application {x, y} of the thrust
-wedge: Optional wedge data {W} or {.., length, W, Q}
-backslope: Optional backfill slope (deg)
-zlat: Optional column of depths of the lateral pressure
-plat: Optional column of lateral pressures
-uw: Optional column of water pressures
-out: Optional 1 wall only, 2 soil block only
-returns: Table {label, x, y}, one block per item, for an XY scatter chart.
 
 [unit_weight_water]
 units: Optional: omitted or "m" gives 9.81 kN/m³ (= 1 Mg/m³ × gravity()); "ft" gives 62.4 lb/ft³
@@ -2330,3 +2045,9 @@ notes: Derivatives by forward differences with step 1e-6 x2. Used by sheetpile_c
 units: Optional: omitted or "m" gives m/s²; "cm" gives cm/s²; "ft" gives ft/s²
 returns: Acceleration of gravity g: 9.81 m/s², 981 cm/s² or 32.2 ft/s².
 notes: The one value of g used by the library: the unit weights of the lab functions, unit_weight_water, the Kozeny–Carman permeability and the Stokes law of the hydrometer analysis (in cm/s²). Any other units give #N/A.
+
+[geolab_version]
+returns: Text with the GeoLabXL version and release date, for example "GeoLabXL 0.1 (2026-11-05)".
+notes: Separate from geoXL's version(), so a workbook can carry both libraries.
+
+# ---------------------------------------------------------------- geolabXL 0.4 (2026-11-16)
