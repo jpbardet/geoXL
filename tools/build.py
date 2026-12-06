@@ -162,7 +162,7 @@ REF_CSS = """
 .method p{margin:8px 0;font-size:14px}
 #reference .note{background:transparent;border:0;padding:0}
 .srclink{font-size:14px;margin:8px 0 0}
-#listing .listing-body{grid-column:1/-1;min-width:0}
+#listing .listing-body{min-width:0}
 #listing .src{border-top:1px solid var(--line);padding:10px 0}
 #listing .src h3{margin:0 0 6px;font-size:16px;display:flex;gap:10px;align-items:center}
 #listing .src h3 a{text-decoration:none}
@@ -187,10 +187,13 @@ def page(site, text, record):
         nav.append(f'<details class=grp data-group="{gid}"><summary><span class=gname>{E(g)}</span> <span class=count>{len(items)}</span></summary>{links}</details>')
         ref.append(f'<h2 id="{gid}">{E(g)}</h2>' + "".join(c for _, _, c in items))
     segs = {n.lower(): seg for n, seg, _ in definitions(text)}
-    listing = []
+    listing, snav = [], []
     for g, items in groups.items():
         if not items: continue
-        listing.append(f'<h2>{E(g)}</h2>' + "".join(
+        sid = "SRC-" + re.sub(r"[^a-z]+", "-", g.lower()).strip("-")
+        slinks = "".join(f'<a class=fnlink href="#SRC-{n.upper()}" data-fn="SRC-{n.upper()}">{E(n)}</a>' for _, n, _ in items)
+        snav.append(f'<details class=grp data-group="{sid}"><summary><span class=gname>{E(g)}</span> <span class=count>{len(items)}</span></summary>{slinks}</details>')
+        listing.append(f'<h2 id="{sid}">{E(g)}</h2>' + "".join(
             f'<section class=src id="SRC-{n.upper()}"><h3><a href="#{n.upper()}">{E(n)}</a><button type=button class="secondary copy" data-for="SRC-{n.upper()}">Copy</button></h3><pre><code>{E(segs.get(k, ""))}</code></pre></section>'
             for k, n, _ in items))
     guide = re.sub(r"^<!--[\s\S]*?-->\s*", "", read(site["guide"]))
@@ -224,6 +227,7 @@ def page(site, text, record):
 <div class="wrap hidden" id=listing role=tabpanel aria-labelledby=tab-listing><div class=refhead><h2>LAMBDA listing</h2>
 <p>{L} {E(record['version'])} · <span id=srccount>{total} functions</span>. The full source of each function as stored in the library: its description comment, then <code>name = LAMBDA(…)</code>. Click a name to open its reference card.</p>
 <input id=qs type=search placeholder="Search names or formula text (e.g. pile_shaft, interpolate, LET)…" aria-label="Search the LAMBDA listing"></div>
+<nav aria-label='LAMBDA listing by topic'><div class=tools><button type=button id=expandAllS>Expand all</button><button type=button id=collapseAllS>Collapse all</button></div>{''.join(snav)}</nav>
 <div class=listing-body>{''.join(listing)}</div></div>
 <script>{JSZIP}</script><script>window.GeoConfig={cfg};</script><script>{CORE}</script><script>{app}</script></body></html>
 """
@@ -244,7 +248,15 @@ def page(site, text, record):
     print(f"{L} {record['version']}: {total} functions -> {out}/index.html" + (f"  (no help: {', '.join(missing)})" if missing else ""))
 
 gmap = json.loads(read(DOC / "geoxl-groups.json"))
-GX_NEW = [("Seepage & flow nets", ("seepage_",)),
+GX_NEW = [("Piles", ("pile_",)),
+          ("MSE walls", ("mse_",)),
+          ("Bearing capacity", ("bearing_",)),
+          ("Earth pressure & walls", ("base_", "cantilever_wall", "coulomb_", "earth_pressure", "lateral_", "wall_", "sheetpile_",
+                                      "pressure_force", "segment_force", "shear_moment", "water_pressure_profile")),
+          ("Geostatic stresses", ("stress_profile", "soil_vertical", "vertical_effective", "soil_layers", "soil_field",
+                                  "props_at_depth", "profile_", "depth_ramp")),
+          ("Consolidation", ("chord_profile", "loading_branch")),
+          ("Seepage & flow nets", ("seepage_",)),
           ("Soil laboratory tests", ("water_content", "specific_gravity", "sieve_", "hydrometer_", "pipette_", "buoyancy_")),
           ("Consolidation", ("consolidation_",))]
 def gx_group(name):
