@@ -1,4 +1,4 @@
-// GeoEXCEL version 0.53 — complete consolidated named-LAMBDA library (documented)
+// GeoEXCEL version 0.54 — complete consolidated named-LAMBDA library (documented)
 // Module name: GeoEXCEL
 // Paste this entire file into the GeoEXCEL module in Excel Labs.
 // Local names use underscores. Worksheet example: =GeoEXCEL.water_pressure(3, 2)
@@ -196,6 +196,8 @@
 //                    uses stress_profile and the standard soil block (sheetpile_soil_layers, sheetpile_vertical_stress
 //                    removed). Explicit argument names for 67 user functions, short notation kept inside as LET aliases.
 //                    Same results in every workbook.
+// 0.54 (2026-12-06): bearing_capacity_from, bearing_capacity_inclined_from, bearing_capacity_input and
+//                    bearing_capacity_inclined_input removed; call bearing_capacity and bearing_capacity_inclined directly.
 
 /** Value of a block by its key: the row (keys down) or the column (keys across) of that key, with the default for blank cells. fields: the table of the block, from its _input function with output "fields". [default] overrides the table default. */
 field_value = LAMBDA(block, fields, key, [default],
@@ -210,7 +212,7 @@ field_value = LAMBDA(block, fields, key, [default],
     ));
 
 /** Library version and release date, as text. Use =GeoEXCEL.version() to check which version is installed. */
-version = LAMBDA("GeoEXCEL 0.53 (2026-12-06)");
+version = LAMBDA("GeoEXCEL 0.54 (2026-12-06)");
 
 /** Arc sine in degrees. */
 asind = LAMBDA(X,
@@ -291,13 +293,6 @@ bearing_capacity = LAMBDA(author, friction_angle, cohesion, surcharge, unit_weig
         SUM(bearing_capacity_terms(author,friction_angle,cohesion,surcharge,unit_weight,footing_width,L_,D_,eB_,eL_))
     ));
 
-/** bearing_capacity with its 10 arguments in one range (row k = argument k), laid out by bearing_capacity_input. Several columns = several cases. */
-bearing_capacity_from = LAMBDA(values,
-    LET(
-        one, LAMBDA(cc,bearing_capacity(INDEX(cc,1),INDEX(cc,2),INDEX(cc,3),INDEX(cc,4),INDEX(cc,5),INDEX(cc,6),N(INDEX(cc,7)),N(INDEX(cc,8)),N(INDEX(cc,9)),N(INDEX(cc,10)))),
-        IF(COLUMNS(values)=1,one(values),DROP(REDUCE("",SEQUENCE(COLUMNS(values)),LAMBDA(acc,k,HSTACK(acc,one(INDEX(values,0,k))))),,1))
-    ));
-
 /** q_ult (kPa) under an inclined load. Inputs: author (Meyerhof, Hansen, Vesic, EC7, EC7_2025), φ, c, q, γ, B, horizontal_load H (H/V if V omitted), [vertical_load V], [L], [D], [eB], [eL], [load_azimuth ω], [adhesion ca]. */
 bearing_capacity_inclined = LAMBDA(author, friction_angle, cohesion, surcharge, unit_weight, footing_width, horizontal_load, [vertical_load], [footing_length], [footing_depth], [eccentricity_width], [eccentricity_length], [load_azimuth], [adhesion],
     LET(
@@ -316,39 +311,6 @@ bearing_capacity_inclined = LAMBDA(author, friction_angle, cohesion, surcharge, 
         ca_, IF(ISOMITTED(adhesion),coh,adhesion),
         err, IFS(ISNA(XMATCH(method,{"meyerhof","hansen","vesic","ec7","ec7_2025"})),author&": no inclination factors (use bearing_capacity for vertical loads)",AND(w_<>0,OR(method="meyerhof",method="hansen")),author&": omega is not used by this method",AND(cagiven,OR(method="meyerhof",base="ec7")),author&": ca is not used by this method",TRUE,""),
         IF(err<>"",err,LET(g,bearing_effective(footing_width,L_,eB_,eL_),Ap,INDEX(g,3),BL,INDEX(g,4),terms,bearing_capacity_terms(author,phi,coh,surcharge,unit_weight,footing_width,L_,D_,eB_,eL_),tb,IF(V_=0,H,H/V_),Ac,Ap*IF(base="ec7",coh,ca_),fi,LAMBDA(Hx,Vx,bearing_inclination_factors(author,phi,Hx,Vx,Ac,BL,w_)),Vf,IF(V_=0,Ap*REDUCE(SUM(terms),SEQUENCE(30),LAMBDA(acc,k,SUM(fi(acc*Ap*tb,acc*Ap)*terms))),V_),Hf,IF(V_=0,Vf*tb,H),SUM(fi(Hf,Vf)*terms)))
-    ));
-
-/** bearing_capacity_inclined from the block of bearing_capacity_inclined_input (rows 1-10 = bearing_capacity block, then H, V, ω, ca). */
-bearing_capacity_inclined_from = LAMBDA(values,
-    LET(
-        one, LAMBDA(cc,LET(a_1,INDEX(cc,1),a_2,INDEX(cc,2),a_3,INDEX(cc,3),a_4,INDEX(cc,4),a_5,INDEX(cc,5),a_6,INDEX(cc,6),a_7,INDEX(cc,11),a_8,N(INDEX(cc,12)),a_9,N(INDEX(cc,7)),a_10,N(INDEX(cc,8)),a_11,N(INDEX(cc,9)),a_12,N(INDEX(cc,10)),a_13,N(INDEX(cc,13)),a_14,N(INDEX(cc,14)),IF(a_14=0,bearing_capacity_inclined(a_1,a_2,a_3,a_4,a_5,a_6,a_7,a_8,a_9,a_10,a_11,a_12,a_13,),bearing_capacity_inclined(a_1,a_2,a_3,a_4,a_5,a_6,a_7,a_8,a_9,a_10,a_11,a_12,a_13,a_14)))),
-        IF(COLUMNS(values)=1,one(values),DROP(REDUCE("",SEQUENCE(COLUMNS(values)),LAMBDA(acc,k,HSTACK(acc,one(INDEX(values,0,k))))),,1))
-    ));
-
-/** Labels for bearing_capacity_inclined_from: bearing_capacity_input(system), then H, V, ω, ca (14 rows). [system]: "SI" (default) or "US" (psf, pcf, ft, lb). */
-bearing_capacity_inclined_input = LAMBDA([system],
-    LET(
-        s, IF(ISOMITTED(system),"SI",UPPER(system)),
-        us, s="US",
-        ul, IF(us,"ft","m"),
-        up, IF(us,"psf","kPa"),
-        ug, IF(us,"pcf","kN/m3"),
-        uf, IF(us,"lb or lb/ft","kN or kN/m"),
-        bad, AND(s<>"SI",s<>"US"),
-        IF(bad,"system must be SI or US",VSTACK(bearing_capacity_input(s),VSTACK("Horizontal load H ("&uf&"), or H/V when V is blank =","[Vertical load V ("&uf&"), blank = H row is H/V] =","[Load azimuth ω (deg), Vesic and EC7, blank = 0] =","[Base adhesion ca ("&up&"), Vesic and Hansen, blank = c] =")))
-    ));
-
-/** Labels for bearing_capacity_from, one row per argument (10 rows). [system]: "SI" (default: kPa, kN/m3, m) or "US" (psf, pcf, ft). The functions work in any consistent units. */
-bearing_capacity_input = LAMBDA([system],
-    LET(
-        s, IF(ISOMITTED(system),"SI",UPPER(system)),
-        us, s="US",
-        ul, IF(us,"ft","m"),
-        up, IF(us,"psf","kPa"),
-        ug, IF(us,"pcf","kN/m3"),
-        uf, IF(us,"lb or lb/ft","kN or kN/m"),
-        bad, AND(s<>"SI",s<>"US"),
-        IF(bad,"system must be SI or US",VSTACK("Method (Terzaghi, Prandtl, Meyerhof, Hansen, Vesic, EC7, EC7_2025) =","Friction angle φ (deg) =","Cohesion intercept c ("&up&") =","Surcharge at footing level q ("&up&") =","Soil unit weight γ ("&ug&") =","Footing width B ("&ul&") =","[Footing length L ("&ul&"), blank = strip] =","[Footing depth D ("&ul&"), blank = 0] =","[Eccentricity along the width eB ("&ul&"), blank = 0] =","[Eccentricity along the length eL ("&ul&"), blank = 0] ="))
     ));
 
 /** Terms {c·Nc·sc·dc; q·Nq·sq·dq; γB'/2·Nγ·sγ·dγ} (kPa) of the bearing capacity equation; q_ult is their sum. Same arguments as bearing_capacity. EC7_2025 uses Nγ = 2(Nq+1)tanφ. */

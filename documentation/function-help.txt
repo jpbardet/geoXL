@@ -2090,23 +2090,6 @@ allowable_pressure: Optional allowable bearing pressure; replaces the Vesic ulti
 returns: Labelled table, one row per concern (sliding, overturning, bearing) with the driving and resisting values, the factor of safety and the conclusion "OK" or "NOT OK". The overturning row also checks e ≤ B/6.
 notes: Eccentricity e = B/2 − (MR − MO)/V. The bearing resistance is bearing_capacity("vesic", φ, c, γ·Df, γ, B, 0, 0, e).
 
-[bearing_capacity_from]
-values: The input block laid out by bearing_capacity_input: one column of 10 values (method, φ, c, q, γ, B, [L], [D], [eB], [eL]); several columns = several cases
-returns: The ultimate bearing pressure for each column of the block (a row of values for several cases).
-notes: Same result as bearing_capacity with the 10 arguments in the order of the block.
-
-[bearing_capacity_inclined_from]
-values: The input block laid out by bearing_capacity_inclined_input: one column of 14 values (the 10 rows of bearing_capacity_input, then H, V, ω, ca); several columns = several cases
-returns: The result of bearing_capacity_inclined for each column of the block.
-
-[bearing_capacity_inclined_input]
-system: Optional unit system for the labels: "SI" (default: kPa, kN/m3, m, kN) or "US" (psf, pcf, ft, lb)
-returns: A column of 14 labels for the input block of bearing_capacity_inclined_from: the 10 labels of bearing_capacity_input, then horizontal load H, vertical load V, load azimuth ω and base adhesion ca.
-
-[bearing_capacity_input]
-system: Optional unit system for the labels: "SI" (default: kPa, kN/m3, m) or "US" (psf, pcf, ft)
-returns: A column of 10 labels, one per argument of bearing_capacity, for the input block read by bearing_capacity_from. Optional rows are shown in brackets with their default.
-
 [bearing_capacity_terms]
 author: Method name: terzaghi, prandtl, meyerhof, hansen, vesic, ec7 or ec7_2025
 friction_angle: Soil friction angle φ (deg)
