@@ -186,7 +186,7 @@
 // 0.52 (2026-12-05): rebuilt from the functions in use in the workbooks (352 names: 80 new, 40 changed). Degrees only; one name per function; explicit argument names.
 //                    Piles in three steps: unit friction by author (pile_shaft_alpha_Reese/Terzaghi, pile_shaft_beta_Fellenius/
 //                    Burland/Meyerhof/Reese), pile_shaft_capacity, tip factors and tip pressure by author; pile_capacity_* removed.
-//                    stress_profile: states "alpha" and "beta" give the shaft friction; soil_fields gains α and β.
+//                    stress_profile: states "alpha" and "beta" give the shaft friction; the soil block gains α and β.
 //                    Not in use in any workbook and left out (27): kept in 0.51; see the review workbook, tab Inactive.
 
 /** Library version and release date, as text. Use =GeoEXCEL.version() to check which version is installed. */
@@ -2775,28 +2775,29 @@ slope_slices_plot = LAMBDA(pline, center, radius, n,
         HSTACK(TOCOL(HSTACK(xs, xs, xs)), TOCOL(HSTACK(yb, yt, yb)))
     ));
 
-/** Column of a soil block by its name, e.g. soil_field(soil, "Ka"). Names are listed in soil_fields: Top depth, Soil, γ, γsat, φ, c, K0, Ka, Kp, α, β. */
+/** Column of a soil block by its key, e.g. soil_field(soil, "Ka"). The keys and their order come from soil_layers_input(, "keys"): Top depth, Soil, γ, γsat, φ, c, K0, Ka, Kp, α, β. */
 soil_field = LAMBDA(soil, name,
-    CHOOSECOLS(soil,XMATCH(name,soil_fields)));
+    CHOOSECOLS(soil,XMATCH(name,soil_layers_input(,"keys"))));
 
-/** Names of the eleven soil block columns, in their fixed order: Top depth, Soil, γ, γsat, φ, c, K0, Ka, Kp, α, β. They are the block headers, and functions read a column by its name with soil_field. */
-soil_fields = {"Top depth","Soil","γ","γsat","φ","c","K0","Ka","Kp","α","β"};
-
-/** Reads a soil block, one row per layer, in the fixed order of soil_fields. Keeps the nine columns in that order; blank = 0, missing columns at the right = 0. For one column per layer, pass TRANSPOSE(block). */
+/** Reads a soil block, one row per layer, in the column order of soil_layers_input(, "keys"); blank = 0, missing columns at the right = 0. For one column per layer, pass TRANSPOSE(block). */
 soil_layers_block = LAMBDA(block,
     LET(
-        n_fields, COLUMNS(soil_fields),
+        n_fields, COLUMNS(soil_layers_input(,"keys")),
         full, EXPAND(block,ROWS(block),n_fields,""),
-        IF(COLUMNS(block)>n_fields,"Soil block has more columns than soil_fields",IF(full="",0,full))
+        IF(COLUMNS(block)>n_fields,"Soil block has more columns than soil_layers_input keys",IF(full="",0,full))
     ));
 
-/** Soil block headers: the names in soil_fields with their units, one row per layer. Fill the fields a problem needs and leave the others blank. [system]: "SI" (default) or "US". */
-soil_layers_input = LAMBDA([system],
+/** Soil block: one row per layer, one column per key. Returns the column labels with units in [system] "SI" (default) or "US", or the keys themselves when [output] is "keys". The keys fix the column order; soil_field finds a column by its key. */
+soil_layers_input = LAMBDA([system], [output],
     LET(
-        us, IF(ISOMITTED(system),FALSE,UPPER(system)="US"),
-        unit_w, IF(us," (pcf)"," (kN/m3)"),
-        units, HSTACK(IF(us," (ft)"," (m)"),"",unit_w,unit_w," (deg)",IF(us," (psf)"," (kPa)"),"","","","",""),
-        soil_fields&units
+        sys, IF(ISOMITTED(system),"SI",UPPER(system)),
+        fields, {"Top depth","length";"Soil","";"γ","unit weight";"γsat","unit weight";"φ","angle";"c","stress";"K0","";"Ka","";"Kp","";"α","";"β",""},
+        keys, TOROW(TAKE(fields,,1)),
+        IF(IF(ISOMITTED(output),"labels",LOWER(output))="keys",keys,
+            LET(
+                units, TOROW(MAP(TAKE(fields,,-1),LAMBDA(kind,unit_label(kind,sys)))),
+                keys&IF(units="",""," ("&units&")")
+            ))
     ));
 
 /** Total vertical stress at each depth of a table (depth increasing, a depth may repeat); each interval uses the unit weight of the row above it. */
