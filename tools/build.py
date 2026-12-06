@@ -153,6 +153,76 @@ def card(name, desc, params, helpers):
     body += f'<p class=srclink><a href="#SRC-{anchor}">Show the LAMBDA listing</a></p>'
     return f'<section class=fn id="{anchor}"><h3><a href="#{anchor}">{E(call)}</a></h3>{body}</section>'
 
+# ---- listing layout: one LET name/definition per line (display only)
+def squash(s):
+    out, q = [], False
+    for c in s:
+        if c == '"': q = not q
+        out.append(c if q or not c.isspace() else " ")
+    s = "".join(out)
+    # collapse runs of spaces outside strings
+    parts = re.split(r'("[^"]*")', s)
+    return "".join(p if i % 2 else re.sub(r" +", " ", p) for i, p in enumerate(parts))
+def args_of(s, i):
+    """s[i] is just after '('; return (list of args, index after ')')."""
+    depth, cur, out, q = 0, "", [], False
+    while i < len(s):
+        c = s[i]
+        if c == '"': q = not q
+        elif not q:
+            if c in "({": depth += 1
+            elif c in ")}":
+                if depth == 0: out.append(cur); return out, i + 1
+                depth -= 1
+            elif c == "," and depth == 0: out.append(cur); cur = ""; i += 1; continue
+        cur += c; i += 1
+    raise ValueError("unbalanced")
+def fmt(s, ind):
+    s = s.strip(); out, i, q = "", 0, False
+    while i < len(s):
+        c = s[i]
+        if c == '"': q = not q
+        if not q and c == "{":
+            j, depth2, q2 = i + 1, 0, False
+            while j < len(s) and not (s[j] == "}" and not q2):
+                if s[j] == '"': q2 = not q2
+                j += 1
+            inner = s[i+1:j]
+            rows, cur, q3 = [], "", False
+            for ch in inner:
+                if ch == '"': q3 = not q3
+                if ch == ";" and not q3: rows.append(cur.strip()); cur = ""
+                else: cur += ch
+            rows.append(cur.strip())
+            if len(rows) > 1 and len(inner) > 80:
+                pad2 = ind + "    "
+                out += "{" + (";\n" + pad2 + " ").join(r for r in rows) + "}"
+            else:
+                out += "{" + inner + "}"
+            i = j + 1; continue
+        if not q and s.startswith("LET(", i) and (i == 0 or not (s[i-1].isalnum() or s[i-1] in "_.")):
+            a, j = args_of(s, i + 4); a = [x.strip() for x in a]
+            pad = ind + "    "
+            lines = [pad + a[k] + ", " + fmt(a[k+1], pad) + "," for k in range(0, len(a) - 1, 2)]
+            lines.append(pad + fmt(a[-1], pad))
+            out += "LET(\n" + "\n".join(lines) + "\n" + ind + ")"; i = j; continue
+        out += c; i += 1
+    return out
+def pretty(seg):
+    m = re.match(r"(/\*\*[\s\S]*?\*/\s*)?([A-Za-z_]\w*)\s*=\s*([\s\S]*?);?\s*$", seg)
+    head, name, body = m.group(1) or "", m.group(2), squash(m.group(3)).strip()
+    if body.startswith("LAMBDA("):
+        a, j = args_of(body, 7); a = [x.strip() for x in a]
+        params = ", ".join(a[:-1]) + "," if len(a) > 1 else ""
+        text = f"{name} = LAMBDA({params}\n    {fmt(a[-1], '    ')}\n){body[j:]};"
+    else:
+        text = f"{name} = {fmt(body, '')};"
+    if head:
+        import textwrap
+        words = " ".join(head.strip()[3:-2].split())
+        head = "/** " + "\n    ".join(textwrap.wrap(words, 96)) + " */"
+    return head + "\n" + text if head else text
+
 CSS, APP = read(ROOT / "tools/page.css"), read(ROOT / "tools/page.js")
 CORE, JSZIP = read(ROOT / "tools/updater-core.js"), read(ROOT / "tools/vendor/jszip.min.js")
 REF_CSS = """
@@ -194,7 +264,7 @@ def page(site, text, record):
         slinks = "".join(f'<a class=fnlink href="#SRC-{n.upper()}" data-fn="SRC-{n.upper()}">{E(n)}</a>' for _, n, _ in items)
         snav.append(f'<details class=grp data-group="{sid}"><summary><span class=gname>{E(g)}</span> <span class=count>{len(items)}</span></summary>{slinks}</details>')
         listing.append(f'<h2 id="{sid}">{E(g)}</h2>' + "".join(
-            f'<section class=src id="SRC-{n.upper()}"><h3><a href="#{n.upper()}">{E(n)}</a><button type=button class="secondary copy" data-for="SRC-{n.upper()}">Copy</button></h3><pre><code>{E(segs.get(k, ""))}</code></pre></section>'
+            f'<section class=src id="SRC-{n.upper()}"><h3><a href="#{n.upper()}">{E(n)}</a><button type=button class="secondary copy" data-for="SRC-{n.upper()}">Copy</button></h3><pre><code>{E(pretty(segs[k]) if k in segs else "")}</code></pre></section>'
             for k, n, _ in items))
     guide = re.sub(r"^<!--[\s\S]*?-->\s*", "", read(site["guide"]))
     guide = guide.replace("{{VERSION}}", E(record["version"])).replace("{{TOTAL}}", str(total)).replace("{{DATE}}", E(record["published"]))

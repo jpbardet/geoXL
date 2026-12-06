@@ -86,11 +86,11 @@ returns: USCS group symbol (e.g. SW-SM, CL).
 notes: Coarse soils with CL-ML fines give SC-SM or GC-GM. Equal sand and gravel fractions classify as sand.
 
 [consolidation_test]
-Tarray: Column of elapsed times (min)
-Xarray: Column of dial readings (same rows as Tarray)
-ta: Start of the straight-line fitting window (same unit as Tarray)
-tb: End of the fitting window
-hi: Initial specimen height (same unit as the readings)
+times: Column of elapsed times (min)
+dial_readings: Column of dial readings (same rows as Tarray)
+fit_start_time: Start of the straight-line fitting window (same unit as Tarray)
+fit_end_time: End of the fitting window
+initial_height: Initial specimen height (same unit as the readings)
 returns: 10 × 2 labelled table: Cv, initial height, initial reading, d0, d100, final reading, drainage length, initial/primary/secondary compression ratios.
 notes: As in the LAMBDA, tc and xc both come from the y value of the first intersection, so Cv = 0.848/xc². Check against a hand construction.
 
@@ -105,9 +105,9 @@ returns: Average degree of consolidation U (fraction), one per tv.
 notes: The number of Fourier terms adapts to the smallest tv.
 
 [consolidation_Ux]
-Xarray: Column of normalized depths z/H
-tv: Time factor Tv
-case_: Initial pore pressure shape (same choices as consolidation_U)
+depth_ratios: Column of normalized depths z/H
+time_factor: Time factor Tv
+initial_pressure_shape: Initial pore pressure shape (same choices as consolidation_U)
 returns: Column of u/u0 at each depth.
 
 [consolidation_U_approximate]
@@ -115,12 +115,12 @@ time_factor: Time factor Tv
 returns: Average degree of consolidation U (fraction), closed-form approximation.
 
 [consolidation_U_variable]
-tv: Time factor Tv
-tc: Time factor at the end of construction (load ramps up linearly until tc)
+time_factor: Time factor Tv
+construction_time_factor: Time factor at the end of construction (load ramps up linearly until tc)
 returns: Average degree of consolidation U (fraction).
 
 [cosd]
-X: Angle (degrees)
+angle: Angle (degrees)
 returns: cos(X).
 
 [coulomb_K]
@@ -232,14 +232,14 @@ returns: Interpolated y, one per X.
 
 [intersection_polygon_line]
 polygon: Polygon vertices (two columns x, y)
-pt: Point {x, y} on the line
-t: Line angle (radians)
+point: Point {x, y} on the line
+angle: Line angle (radians)
 returns: Two columns {x, y}; {0, 0} if there is no intersection.
 
 [intersection_polygon_ray]
 polygon: Polygon vertices (two columns x, y)
-pt: Ray origin {x, y}
-t: Ray angle (radians)
+point: Ray origin {x, y}
+angle: Ray angle (radians)
 returns: Sorted distances to the boundary.
 
 [polygon_weight_moment]
@@ -248,8 +248,8 @@ unit_weight: Unit weight γ (kN/m³)
 point: Point {x, y} about which the moment is taken
 returns: Row {W, M} per unit thickness.
 [Rankine_K]
-phi: Friction angle φ (degrees)
-beta: Backfill slope β (degrees)
+friction_angle: Friction angle φ (degrees)
+backfill_slope: Backfill slope β (degrees)
 returns: Rankine active coefficient Ka.
 
 [Rankine_stress]
@@ -263,7 +263,7 @@ returns: 4 x 3 labelled table.
 notes: Argument names changed in 0.45 (same order).
 
 [sind]
-X: Angle (degrees)
+angle: Angle (degrees)
 returns: sin(X).
 
 [SPT_bearing]
@@ -278,7 +278,7 @@ returns: Allowable bearing pressure (kPa) with N averaged from D to D + B.
 returns: Settlement (mm) = fs·fl·B^0.7·Ic·q'.
 
 [SPT_correction_depth]
-s: Effective vertical stress σ'v (kPa)
+effective_vertical_stress: Effective vertical stress σ'v (kPa)
 returns: Overburden correction CN = 10/√σ'v, at most 2.
 
 [SPT_Correlation_friction]
@@ -332,16 +332,16 @@ returns: Header {sig, tau} and number_of_points + 1 points for an XY scatter cha
 notes: 0.45 adds number_of_points and upper_half; circle.Mohr of earlier workbooks is stress_Mohr_circle(s, t, 18, TRUE).
 
 [tand]
-X: Angle (degrees)
+angle: Angle (degrees)
 returns: tan(X).
 
 [vector_line]
-ptA: Segment start {x, y}
-ptB: Segment end {x, y}
-sigA: Stresses at A {normal, shear}
-sigB: Stresses at B {normal, shear}
-M: Number of vectors drawn along the segment
-s: Display scale (length per unit stress)
+point_a: Segment start {x, y}
+point_b: Segment end {x, y}
+stresses_a: Stresses at A {normal, shear}
+stresses_b: Stresses at B {normal, shear}
+divisions: Number of vectors drawn along the segment
+scale: Display scale (length per unit stress)
 returns: Two columns {x, y} for a scatter chart, vectors separated by #N/A rows.
 
 [water_pressure]
@@ -393,10 +393,10 @@ density: "dense" or "loose"
 returns: Bearing factor k (chart fit); qu = k·qc.
 
 [CPT_friction_angle]
-z: Depth (m)
-qc: Cone resistance qc (same unit as γ·z, so qc/σv is dimensionless)
-g: Unit weight γ (consistent with qc and z)
-author_: "robertson", "kulhawy", "ricceri" or "lee"
+depths: Depth (m)
+cone_resistances: Cone resistance qc (same unit as γ·z, so qc/σv is dimensionless)
+unit_weight: Unit weight γ (consistent with qc and z)
+author: "robertson", "kulhawy", "ricceri" or "lee"
 returns: Friction angle φ (degrees).
 
 [CPT_Olsen_SCN_row]
@@ -405,8 +405,8 @@ Fr: Friction ratio (%)
 returns: Zone index 1–7 (helper for CPT_Olsen_SCN).
 
 [CPT_Robertson_classification_chart]
-x_: Friction ratio Fr (%)
-sel: Boundary curve letter "A" … "H"
+friction_ratio: Friction ratio Fr (%)
+curve: Boundary curve letter "A" … "H"
 returns: Qt on that boundary (to draw the chart).
 
 [CPT_Robertson_SBT_row]
@@ -415,26 +415,26 @@ Fr_: Friction ratio (%)
 returns: SBT zone 1–9, 0 if outside the chart (helper for CPT_Robertson_SBT).
 
 [CPT_settlement]
-zqc: Two-column table {depth (m), qc}
-k: Modulus factor E/qc (e.g. 2.5 square, 3.5 strip)
-B: Footing width (m)
-D: Footing depth (m)
-L: Footing length (m)
-qn: Net applied pressure (same unit as qc)
-g: Unit weight above footing level
+cpt_table: Two-column table {depth (m), qc}
+modulus_ratio: Modulus factor E/qc (e.g. 2.5 square, 3.5 strip)
+footing_width: Footing width (m)
+footing_depth: Footing depth (m)
+footing_length: Footing length (m)
+net_pressure: Net applied pressure (same unit as qc)
+unit_weight: Unit weight above footing level
 returns: "Settlement =" row, then a table {depth, qc, E, Iz, ε} for the influence zone.
 
 [CPT_settlement_Iz]
-z: Depth(s) (m)
-B: Footing width (m)
-D: Footing depth (m)
-L: Footing length (m)
-qn: Net applied pressure
-g: Unit weight above footing level
+depths: Depth(s) (m)
+footing_width: Footing width (m)
+footing_depth: Footing depth (m)
+footing_length: Footing length (m)
+net_pressure: Net applied pressure
+unit_weight: Unit weight above footing level
 returns: Schmertmann strain influence factor Iz at each depth.
 
 [intersection_polyline_circle]
-pline: Polyline vertices (two columns x, y)
+polyline: Polyline vertices (two columns x, y)
 center: Circle centre {x, y}
 radius: Circle radius
 returns: Intersection points {x, y}.
@@ -502,8 +502,8 @@ rigidity_index: Rigidity index Ir
 returns: Column {Nq; Nc}.
 
 [PMT_alpha]
-soil: "peat", "clay", "silt", "sand", "gravel" or "rock"
-Epl: Ratio E/pl
+soil_category: "peat", "clay", "silt", "sand", "gravel" or "rock"
+modulus_ratio: Ratio E/pl
 returns: Ménard rheological factor α.
 
 [PMT_bearing_limitPressure]
@@ -519,19 +519,19 @@ limit_pressures: Column of limit pressures pl
 footing_width: Footing width (m)
 footing_depth: Footing depth (m)
 footing_length: Footing length (m)
-soil: Ménard category "I", "II", "III" or "IIIA"
+soil_category: Ménard category "I", "II", "III" or "IIIA"
 unit_weight: Unit weight above footing level
 returns: Labelled column {qu; ple; k}, qu = k·ple + γ·De.
 
 [PMT_bearing_Menard_k]
 relative_embedment: Ratio De/(B/2)
 width_length_ratio: Shape ratio B/L
-soil: Ménard category "I", "II", "III" or "IIIA"
+soil_category: Ménard category "I", "II", "III" or "IIIA"
 returns: Bearing factor k, interpolated between strip and square.
 
 [PMT_layers]
-B: Footing width (m)
-D: Footing depth (m)
+footing_width: Footing width (m)
+footing_depth: Footing depth (m)
 returns: Plotting lines of the 16 Ménard sub-layers of thickness B/2.
 
 [step_profile]
@@ -550,28 +550,28 @@ polyline: Polyline vertices (two columns x, y)
 returns: y at X by linear interpolation along the polyline.
 
 [slope_circle_cohesive]
-pline: Ground surface polyline (two columns x, y)
-center: Circle centre {x, y}
+ground_polyline: Ground surface polyline (two columns x, y)
+circle_center: Circle centre {x, y}
 radius: Circle radius (m)
-cu: Undrained shear strength (kPa)
-unitweight: Unit weight (kN/m³)
+undrained_strength: Undrained shear strength (kPa)
+unit_weight: Unit weight (kN/m³)
 detail: Optional: any value returns the details table instead of FS only
 returns: Factor of safety; with detail: FS, area, arc length, centroid, entry and exit points.
 
 [slope_circle_polyline]
-pl: Ground surface polyline (two columns x, y)
-center: Circle centre {x, y}
+ground_polyline: Ground surface polyline (two columns x, y)
+circle_center: Circle centre {x, y}
 radius: Circle radius
 returns: Centroid, entry/exit points and angles and area of the sliding mass.
 
 [slope_friction_circle]
-pline: Ground surface polyline (two columns x, y)
-pt: Circle centre {x, y}
-rValue: Circle radius (m)
-coh: Cohesion c (kPa)
-phi: Friction angle φ (degrees)
-g: Unit weight γ (kN/m³)
-opt_: Optional: any value uses the alternative Taylor factor
+ground_polyline: Ground surface polyline (two columns x, y)
+circle_center: Circle centre {x, y}
+radius: Circle radius (m)
+cohesion: Cohesion c (kPa)
+friction_angle: Friction angle φ (degrees)
+unit_weight: Unit weight γ (kN/m³)
+alternative_taylor: Optional: any value uses the alternative Taylor factor
 returns: Labelled table: factor of safety and force polygon.
 notes: Not yet checked against a worked example; compare with a hand solution before teaching use.
 
@@ -589,44 +589,44 @@ Lc: Chord length
 returns: Cohesion factor of safety for each trial FS (helper).
 
 [slope_friction_circle_Taylor]
-t: Central angle of the arc (radians)
-opt: 1 selects the alternative formula
+central_angle: Central angle of the arc (radians)
+alternative: 1 selects the alternative formula
 returns: Taylor friction-circle radius factor k.
 
 [slope_friction_FS]
-FS: Trial factor of safety
-f: Friction angle (radians)
-coh: Cohesion c
-w: Weight of the sliding mass
-kr: Taylor factor k
-rValue: Circle radius
-a: Distance used for the line of action of the weight
-DM: Lever arm of the cohesion resultant
-alpha: Direction of the cohesion resultant (radians)
-ab: Chord length
+trial_safety_factor: Trial factor of safety
+friction_angle_rad: Friction angle (radians)
+cohesion: Cohesion c
+weight: Weight of the sliding mass
+taylor_factor: Taylor factor k
+radius: Circle radius
+centre_offset: Distance used for the line of action of the weight
+chord_offset: Lever arm of the cohesion resultant
+chord_angle: Direction of the cohesion resultant (radians)
+chord_length: Chord length
 returns: Residual FS − FSc (helper for root finding).
 
 [slope_logSpiral]
-pl: Ground surface polyline (two columns x, y)
-pt: Spiral centre {x, y}
-rValue: Initial radius
-phi: Friction angle φ (degrees)
-coh: Cohesion c (kPa)
-g: Unit weight γ (kN/m³)
+ground_polyline: Ground surface polyline (two columns x, y)
+spiral_center: Spiral centre {x, y}
+radius: Initial radius
+friction_angle: Friction angle φ (degrees)
+cohesion: Cohesion c (kPa)
+unit_weight: Unit weight γ (kN/m³)
 returns: Factor of safety, centroid, weight, entry/exit points, resisting and driving moments.
 
 [slope_slices]
-pline: Ground surface polyline (two columns x, y, x increasing)
-center: Circle centre {x, y}
+ground_polyline: Ground surface polyline (two columns x, y, x increasing)
+circle_center: Circle centre {x, y}
 radius: Circle radius (m)
-coh: Cohesion c (kPa); effective c' when a phreatic line is given
-phi: Friction angle φ (degrees); effective φ' when a phreatic line is given
-gamma: Unit weight γ of the soil (kN/m³), one value for the whole mass
-n: Number of equal-width slices; extra boundaries are added at ground break points
-wline_: Optional phreatic line (two columns x, y, x increasing); omit for no water
-gammaw_: Optional unit weight of water γw (9.81 kN/m³ or 62.4 pcf); needed with wline_
-method_: Optional: 0, "Normal" or "Fellenius" for the ordinary method; 1 or any text containing "Bishop" for simplified Bishop (default)
-detail_: Optional: any value returns the summary row and the slice table instead of FS
+cohesion: Cohesion c (kPa); effective c' when a phreatic line is given
+friction_angle: Friction angle φ (degrees); effective φ' when a phreatic line is given
+unit_weight: Unit weight γ of the soil (kN/m³), one value for the whole mass
+number_of_slices: Number of equal-width slices; extra boundaries are added at ground break points
+water_line: Optional phreatic line (two columns x, y, x increasing); omit for no water
+water_unit_weight: Optional unit weight of water γw (9.81 kN/m³ or 62.4 pcf); needed with wline_
+method: Optional: 0, "Normal" or "Fellenius" for the ordinary method; 1 or any text containing "Bishop" for simplified Bishop (default)
+detail: Optional: any value returns the summary row and the slice table instead of FS
 returns: FS by the selected method; with detail_, a summary row (FS Fellenius, FS Bishop, entry and exit x, number of slices), a header row and one row per slice: x mid, width, height, α (deg), weight, u, base length, m_α, resisting and driving terms.
 notes: Fellenius FS = Σ[c·l + (W cos α − u·l) tan φ] / Σ W sin α. Bishop FS = Σ[(c·b + (W − u·b) tan φ)/m_α] / Σ W sin α with m_α = cos α + sin α tan φ / FS, by 30 fixed-point passes from the Fellenius value.
 notes: Slice height is taken at mid-width on the true circle (as in Huang); pore pressure u = γw × height of the phreatic line above the slice base, 0 where the line is absent.
@@ -635,10 +635,10 @@ notes: Returns #N/A when the circle does not cross the ground line twice. Watch 
 notes: Uniform soil only: no layers, no separate saturated unit weight, no ponded water. Use Solver on the FS cell to find the critical circle.
 
 [slope_slices_plot]
-pline: Ground surface polyline (two columns x, y, x increasing)
-center: Circle centre {x, y}
+ground_polyline: Ground surface polyline (two columns x, y, x increasing)
+circle_center: Circle centre {x, y}
 radius: Circle radius (m)
-n: Number of slices (same as in slope_slices)
+number_of_slices: Number of slices (same as in slope_slices)
 returns: Two columns {x, y} tracing every slice boundary base-top-base, joined along the slip circle; plot as a scatter with lines.
 notes: Uses the same slice boundaries as slope_slices, so the chart shows exactly the slices analysed.
 
@@ -676,13 +676,13 @@ opt_: Optional: "v" = λc only, "d" = λd only; omit for both
 returns: Column {λc; λd} (0 if L/B < 1).
 
 [PMT_lambda]
-LB: Ratio L/B
+length_width_ratio: Ratio L/B
 returns: Column {λc; λd}.
 
 [PMT_moduli]
-yEpl: Table {depth (m), E, pl}
-B: Footing width (m)
-D: Footing depth (m)
+pmt_table: Table {depth (m), E, pl}
+footing_width: Footing width (m)
+footing_depth: Footing depth (m)
 returns: Labelled table: Ec, Ed and equivalent pl, then the 16 sub-layer values.
 
 [PMT_bearing_Eurocode]
@@ -691,7 +691,7 @@ limit_pressures: Column of limit pressures pl (MPa)
 footing_width: Footing width (m)
 footing_depth: Footing depth (m)
 footing_length: Footing length (m)
-soil: "clay silt", "sand gravel" or "chalk"
+soil_category: "clay silt", "sand gravel" or "chalk"
 unit_weight: Unit weight above footing level
 returns: Labelled column {qu; ple; k}.
 
@@ -700,7 +700,7 @@ footing_width: Footing width (m)
 footing_length: Footing length (m)
 embedment_depth: Embedment (m)
 limit_pressure: Limit pressure pl (MPa)
-soil_type: "clay silt", "sand gravel" or "chalk"
+soil_category: "clay silt", "sand gravel" or "chalk"
 returns: Bearing factor k.
 
 [PMT_settlement_basic]
@@ -715,13 +715,13 @@ B0_: Reference width (m), optional, default 1
 returns: Column {sc; sd; total} (m).
 
 [PMT_settlement]
-q: Net applied pressure
-yEpl: Table {depth (m), E, pl}
-B: Footing width (m)
-D: Footing depth (m)
-L: Footing length (m)
-soil: "peat", "clay", "silt", "sand", "gravel" or "rock"
-ft_: Optional units flag: omit for B0 = 0.6 m; any value for B0 = 2 ft
+net_pressure: Net applied pressure
+pmt_table: Table {depth (m), E, pl}
+footing_width: Footing width (m)
+footing_depth: Footing depth (m)
+footing_length: Footing length (m)
+soil_category: "peat", "clay", "silt", "sand", "gravel" or "rock"
+in_feet: Optional units flag: omit for B0 = 0.6 m; any value for B0 = 2 ft
 returns: Labelled table: total, volumetric and deviatoric settlement, α, λ, Ec, Ed.
 notes: Supplying ft_ (even FALSE) selects B0 = 2; omitting it selects B0 = 0.6.
 
@@ -831,12 +831,12 @@ notes: Intentional #N/A rows separate contours. Some Excel chart settings connec
 notes: Updated in geoXL 0.18 from the supplied SeepageForce workbook; definitions are preserved, not a new solution of the head field.
 
 [seepage_flowlines]
-xs: Strictly monotonic x coordinates, one per H column; row or column vector
-ys: Strictly monotonic y coordinates, one per H row; row or column vector
-H: Total-head matrix; numeric values mark active nodes, nonnumeric cells mark inactive soil; rows follow ys and columns follow xs
-levels: Vector of stream-function levels psi (not head levels)
-k: Optional positive uniform isotropic conductivity, default 1
-edge: Optional boundary derivative mode: 0 or 4 = finite-difference mass balance (default), 1 = zero normal derivative, 2 = two-point, 3 = three-point; {first,last} selects the two sides of the differentiation axis
+x_coordinates: Strictly monotonic x coordinates, one per H column; row or column vector
+y_coordinates: Strictly monotonic y coordinates, one per H row; row or column vector
+total_heads: Total-head matrix; numeric values mark active nodes, nonnumeric cells mark inactive soil; rows follow ys and columns follow xs
+stream_levels: Vector of stream-function levels psi (not head levels)
+permeability: Optional positive uniform isotropic conductivity, default 1
+edge_rule: Optional boundary derivative mode: 0 or 4 = finite-difference mass balance (default), 1 = zero normal derivative, 2 = two-point, 3 = three-point; {first,last} selects the two sides of the differentiation axis
 returns: XY coordinates for contours of seepage_psigrid, stacked with #N/A separators.
 notes: Uses the corrected geoXL 0.19 seepage_gradgrid; edge=3 supports ascending and descending coordinates. Other boundary-condition and stream-function assumptions still apply.
 notes: Computes seepage_psigrid with bottom reference 0, then contours psi using seepage_eqlines. This is not particle tracking. Inherits the stream-function boundary assumptions and contour limitations.
@@ -851,8 +851,8 @@ notes: Assumes a square grid (as the stencils do), an impervious bottom row and 
 
 [seepage_flownet]
 block: Worksheet range of the head grid: x coordinates in the first row, y coordinates in the first column, total heads inside; blank cells = no soil
-h_levels: Total-head values of the equipotentials (a range or list; blanks and text are skipped)
-psi_levels: Flow-line values q/k (a range or list; blanks and text are skipped), between 0 and Q/k
+head_levels: Total-head values of the equipotentials (a range or list; blanks and text are skipped)
+stream_levels: Flow-line values q/k (a range or list; blanks and text are skipped), between 0 and Q/k
 returns: Four columns for one chart: x, y of the equipotentials, then x, y of the flow lines; lines are separated by #N/A and the shorter pair is padded with #N/A.
 notes: Equipotentials come from seepage_eqlines on the heads, flow lines from seepage_eqlines on seepage_psi(block). Thin walls are recognised from the x coordinates (a 0.1 m slot between the two faces) and the head difference across them.
 notes: The block must start at the coordinate row and column: for a grid in C10:AO18 with x in row 9 and y in column B, use B9:AO18. The calculation is heavy; while the grid iterates, wrap it in an On/Off switch: =IF(A2="On", seepage_flownet(...), NA()). Added in geoXL 0.25.
@@ -873,8 +873,8 @@ notes: Updated in geoXL 0.18 from the supplied SeepageForce workbook; definition
 x_coordinates: Strictly monotonic x coordinates, one per H column; row or column vector
 y_coordinates: Strictly monotonic y coordinates, one per H row; row or column vector
 total_heads: Total-head matrix; numeric values mark active nodes, nonnumeric cells mark inactive soil; rows follow ys and columns follow xs
-x: Scalar x query coordinate, or paired array for seepage_hxy
-y: Scalar y query coordinate, or paired array for seepage_hxy
+x_points: Scalar x query coordinate, or paired array for seepage_hxy
+y_points: Scalar y query coordinate, or paired array for seepage_hxy
 returns: One row {head, dh/dx, dh/dy} from a selected valid containing cell; {#N/A,#N/A,#N/A} if no suitable cell is found.
 notes: Uses bilinear interpolation and its analytic derivatives inside an eligible cell. It tests nearby cells to handle boundaries and prefers full cells over thin cells.
 notes: Outside the active soil domain returns #N/A; the old nearest-edge-cell extrapolation behavior has been removed.
@@ -884,8 +884,8 @@ notes: Updated in geoXL 0.18 from the supplied SeepageForce workbook; definition
 x_coordinates: Strictly monotonic x coordinates, one per H column; row or column vector
 y_coordinates: Strictly monotonic y coordinates, one per H row; row or column vector
 total_heads: Total-head matrix; numeric values mark active nodes, nonnumeric cells mark inactive soil; rows follow ys and columns follow xs
-x: Scalar x query coordinate, or paired array for seepage_hxy
-y: Scalar y query coordinate, or paired array for seepage_hxy
+x_points: Scalar x query coordinate, or paired array for seepage_hxy
+y_points: Scalar y query coordinate, or paired array for seepage_hxy
 returns: Interpolated head at a scalar pair, or heads at paired x/y arrays; #N/A where no valid containing soil cell is selected.
 notes: Uses seepage_hfield. Supply a scalar pair or arrays of matching shape; a scalar x is not broadcast over an array of y values.
 notes: Updated in geoXL 0.18 from the supplied SeepageForce workbook; definitions are preserved, not a new solution of the head field.
@@ -949,56 +949,56 @@ notes: Internal helper shared by interpolation and contour tracing. Thin x/y int
 notes: Updated in geoXL 0.18 from the supplied SeepageForce workbook; definitions are preserved, not a new solution of the head field.
 
 [seepage_stencil]
-old: This cell (the node itself), for over-relaxation. In the old 4-argument form, the first neighbour
-a: Head at a neighbour of the node (the four neighbours may be in any order)
-b: Head at another neighbour
-cc: Head at another neighbour
-d: Head at the fourth neighbour (five-node form). Omit for the old form seepage_stencil(a,b,c,d)
-w: Optional control: omega for SOR (1 to 2), 0 resets the node to 0, omitted = plain average
+node: This cell (the node itself), for over-relaxation. In the old 4-argument form, the first neighbour
+neighbour_1: Head at a neighbour of the node (the four neighbours may be in any order)
+neighbour_2: Head at another neighbour
+neighbour_3: Head at another neighbour
+neighbour_4: Head at the fourth neighbour (five-node form). Omit for the old form seepage_stencil(a,b,c,d)
+relaxation: Optional control: omega for SOR (1 to 2), 0 resets the node to 0, omitted = plain average
 returns: Interior-node head: (a+b+cc+d)/4, or old + w*(average - old) with over-relaxation.
 notes: Five-node form: =seepage_stencil(D11,D10,C11,D12,E11,$D$7), where D11 is the cell itself and $D$7 holds 0 on Reset and omega otherwise (=IF(C7="Reset",0,omega)). One control cell replaces the IF(reset,...) wrapper around every stencil.
 notes: The update h + w*(average - h) is successive over-relaxation (SOR). With Excel's iterative calculation it typically needs 10 to 50 times fewer iterations than the plain average; omega about 1.8 suits grids of 20 to 40 cells.
 notes: The old 4-argument form still works and returns (a+b+c+d)/4. Example: =seepage_stencil(10,6,8,4) returns 7; =seepage_stencil(5,10,6,8,4,1.5) returns 5+1.5*(7-5) = 8. Added in geoXL 0.20; five-node form in 0.25.
 
 [seepage_stencil1]
-old: This cell (the node itself). In the old 3-argument form, the neighbour into the soil
-n: Head at the neighbor directed into the soil, normal to the no-flow edge
-ta: Head at one neighbor along the no-flow edge
-tb: Head at the other neighbor along the no-flow edge (five-node form)
-w: Optional control: omega for SOR, 0 resets the node to 0, omitted = plain average
+node: This cell (the node itself). In the old 3-argument form, the neighbour into the soil
+inner_neighbour: Head at the neighbor directed into the soil, normal to the no-flow edge
+edge_neighbour_1: Head at one neighbor along the no-flow edge
+edge_neighbour_2: Head at the other neighbor along the no-flow edge (five-node form)
+relaxation: Optional control: omega for SOR, 0 resets the node to 0, omitted = plain average
 returns: No-flow edge-node head (2*n+ta+tb)/4, or with over-relaxation.
 notes: Reflecting the interior neighbor across a zero-normal-flux edge gives a mirror-node half-cell stencil on a uniform square grid in homogeneous isotropic soil. The interior neighbor has double weight: n must be the neighbour opposite the boundary, and ta, tb the two neighbours along it.
 notes: On each face of a thin wall, n is the neighbour on the same side of the wall, never across it. Apply only to a straight impermeable boundary aligned with the grid; this is not a prescribed-head formula.
 notes: Example: =seepage_stencil1(8,4,12) returns 8 (old form). Added in geoXL 0.20; five-node form in 0.25.
 
 [seepage_stencil2]
-old: This cell (the node itself). In the old 2-argument form, the first neighbour
-a: Head at one adjacent node into the soil along a no-flow edge
-b: Head at the other adjacent node into the soil along the second no-flow edge (five-node form)
-w: Optional control: omega for SOR, 0 resets the node to 0, omitted = plain average
+node: This cell (the node itself). In the old 2-argument form, the first neighbour
+neighbour_1: Head at one adjacent node into the soil along a no-flow edge
+neighbour_2: Head at the other adjacent node into the soil along the second no-flow edge (five-node form)
+relaxation: Optional control: omega for SOR, 0 resets the node to 0, omitted = plain average
 returns: Outer-corner head (a+b)/2, or with over-relaxation.
 notes: At a convex 90-degree corner where two grid-aligned impermeable boundaries meet, a quarter-cell mass balance on a uniform square grid in homogeneous isotropic soil gives equal weights to the two soil neighbors.
 notes: Example: =seepage_stencil2(6,10) returns 8 (old form). Added in geoXL 0.20; five-node form in 0.25.
 
 [seepage_stencil3]
-old: This cell (the node itself). In the old 4-argument form, the first full-face neighbour
-fa: Head at a neighbor across a full control-volume face
-fb: Head at the other neighbor across a full control-volume face
-ha: Head at a neighbor across a half control-volume face
-hb: Head at the other neighbor across a half control-volume face (five-node form)
-w: Optional control: omega for SOR, 0 resets the node to 0, omitted = plain average
+node: This cell (the node itself). In the old 4-argument form, the first full-face neighbour
+full_face_1: Head at a neighbor across a full control-volume face
+full_face_2: Head at the other neighbor across a full control-volume face
+half_face_1: Head at a neighbor across a half control-volume face
+half_face_2: Head at the other neighbor across a half control-volume face (five-node form)
+relaxation: Optional control: omega for SOR, 0 resets the node to 0, omitted = plain average
 returns: Re-entrant-corner head (2*fa+2*fb+ha+hb)/6, or with over-relaxation.
 notes: At a concave 270-degree soil corner with grid-aligned no-flow boundary segments, a three-quarter-cell mass balance gives full-face neighbors twice the weight of half-face neighbors, for a uniform square grid in homogeneous isotropic soil.
 notes: Example: =seepage_stencil3(12,6,3,9) returns 8 (old form). Added in geoXL 0.20; five-node form in 0.25.
 
 [CPT_classify]
-dqs: Three-column sounding array: depth, cone resistance qc, sleeve friction fs; positive depth measured downward
-pa: Reference atmospheric pressure, in the same stress units as qc and fs
-g: Total soil unit weight, consistent with stress and depth units
-gw: Water unit weight, in the same units as g
-dw: Water-table depth below the ground surface
-n: Stress-normalization exponent for the Robertson normalized resistance
-nscn: Optional stress-normalization exponent for Olsen; omitted uses n
+cpt_table: Three-column sounding array: depth, cone resistance qc, sleeve friction fs; positive depth measured downward
+atmospheric_pressure: Reference atmospheric pressure, in the same stress units as qc and fs
+unit_weight: Total soil unit weight, consistent with stress and depth units
+water_unit_weight: Water unit weight, in the same units as g
+water_table_depth: Water-table depth below the ground surface
+stress_exponent: Stress-normalization exponent for the Robertson normalized resistance
+olsen_stress_exponent: Optional stress-normalization exponent for Olsen; omitted uses n
 returns: Ten columns: Qn, Fr (%), Robertson SBT code, SBT label, Ic, SBTIc code, SBTIc label, Olsen normalized resistance, SCN code, SCN label.
 notes: Total vertical stress is g*depth. Effective stress subtracts gw*(depth-dw) below the water table. Qn=(qc-total stress)/pa*(pa/effective stress)^n; Fr=100*fs/(qc-total stress). Use consistent stress units throughout.
 notes: Uses CPT_Robertson_SBT_row and CPT_Olsen_SCN_row. Ic uses the supplied logarithmic expression and SBTIc=ROUND(9.2-1.877*Ic,0). Classification labels come from CPT_SBT_names and CPT_Olsen_names.
@@ -1009,7 +1009,7 @@ depth: Numeric depth column increasing downward; nonnumeric depth rows are ignor
 zone: Soil-category code column aligned with depth
 names: Two-column code/label table, normally CPT_SBT_names or CPT_Olsen_names
 output: Optional output selector: "strip" (default), "legend", or "totals"; other values also return strip data
-xpos: Optional strip x position, default 1
+x_position: Optional strip x position, default 1
 returns: Strip mode: x coordinate and one depth column per category, with intentional #N/A chart separators. Legend mode: table-row index, category code, label, thickness, fraction. Totals mode: thickness column in the order of names.
 notes: Starts a layer whenever its zone differs from the preceding row. A layer ends at the next layer start; the last ends at the final numeric depth. Totals sum these intervals by category, using the depth units supplied.
 notes: Supply at least two depth samples, increasing depths and codes present in names. A terminal one-sample layer has zero thickness. Legend includes only categories with total thickness greater than 0.01 depth units; fractions use the sum of all table totals.
@@ -1066,9 +1066,9 @@ returns: A column of depths z (m), top level first.
 notes: Layout 0 is the usual textbook arrangement where each level carries its tributary spacing; layout 1 is the arrangement of Das (levels at i·Sv). For unequal spacings, type the depths in a column and pass that column to mse_internal_stability instead.
 
 [mse_Kr]
-z: Depth below the top of the wall (m); a number or a column
-phi: Friction angle of the reinforced fill (degrees)
-rtype: Optional reinforcement type: "strip" (default), "grid" or "geosynthetic". Used only by the simplified method
+depths: Depth below the top of the wall (m); a number or a column
+friction_angle: Friction angle of the reinforced fill (degrees)
+reinforcement_type: Optional reinforcement type: "strip" (default), "grid" or "geosynthetic". Used only by the simplified method
 method: Optional: "rankine" (default) Kr = Ka; "simplified" AASHTO/FHWA Kr/Ka; "coherent" coherent gravity, K0 to Ka
 returns: Kr at each depth (same shape as z), or a message if the type or method is not recognized.
 notes: Ka = (1 − sin φ)/(1 + sin φ) and K0 = 1 − sin φ. Simplified method: Kr/Ka varies linearly from 1.7 (strips) or 2.5 (steel grids) at the top to 1.2 at 6 m and stays constant below; geosynthetics use Kr/Ka = 1. Coherent gravity: Kr varies linearly from K0 at the top to Ka at 6 m. Only the top 6 m vary; below 6 m every method is constant.
@@ -1085,9 +1085,9 @@ returns: F* at each depth (same shape as z).
 notes: AASHTO/FHWA defaults: ribbed strips F* = min(2, 1.2 + log Cu) at the top decreasing linearly to tan φ at 6 m; steel grids 20·t/St to 10·t/St; geosynthetics 0.67·tan φ, constant. Use Fstar for product-specific test values.
 
 [mse_active_zone]
-z: Depth (m); a number or a column
-H: Wall height (m)
-phi: Friction angle of the reinforced fill (degrees)
+depths: Depth (m); a number or a column
+wall_height: Wall height (m)
+friction_angle: Friction angle of the reinforced fill (degrees)
 shape: Optional: "rankine" (default) or "bilinear"
 returns: la (m) at each depth.
 notes: Rankine: la = (H − z)·tan(45° − φ/2), a straight line through the toe. Bilinear (inextensible reinforcement, AASHTO/FHWA): la = 0.3H from the top down to H/2 and 0.6(H − z) below.
@@ -1129,17 +1129,17 @@ returns: A two-column table of labelled results: W, Q, F1, F2, sliding resistanc
 notes: Rankine active thrust of the retained soil F1 = ½·Kab·γb·H² at H/3 and of the surcharge F2 = Kab·q·H at H/2. Bearing uses the effective width B′ = L − 2e (Meyerhof) and bearing_capacity("vesic", …) of the strip of width L with eccentricity e. Read values with mse_get, e.g. mse_get(table, "Sliding ratio =").
 
 [mse_plot_data]
-H: Wall height (m)
-L: Reinforcement length (m)
-z: Depths of the levels, or an internal-stability table with a "z (m)" heading
-phi: Friction angle of the reinforced fill (degrees)
-W: Weight of the reinforced block (kN/m)
-Fa: Active force of the retained soil (kN/m)
-Q: Optional vertical surcharge on the block (kN/m)
-Fq: Optional lateral surcharge force (kN/m)
-Rslide: Optional sliding resistance (kN/m)
-Beff: Optional effective base width B′ (m)
-qbase: Optional base pressure V/B′ (kPa)
+wall_height: Wall height (m)
+reinforcement_length: Reinforcement length (m)
+reinforcement_depths: Depths of the levels, or an internal-stability table with a "z (m)" heading
+friction_angle: Friction angle of the reinforced fill (degrees)
+wall_weight: Weight of the reinforced block (kN/m)
+active_thrust: Active force of the retained soil (kN/m)
+surcharge_load: Optional vertical surcharge on the block (kN/m)
+surcharge_thrust: Optional lateral surcharge force (kN/m)
+sliding_resistance: Optional sliding resistance (kN/m)
+effective_width: Optional effective base width B′ (m)
+base_pressure: Optional base pressure V/B′ (kPa)
 shape: Optional active zone "rankine" (default) or "bilinear"
 scale: Optional force-to-length scale; default H/(8·Fa)
 returns: A three-column array: x, y and a label for each block (Wall, Facing, Active zone, Reinforcement i, forces, base pressures), with #N/A rows separating the blocks so that each block plots as a separate line.
@@ -1181,40 +1181,40 @@ returns: Temperature correction (g/L) to add to the hydrometer reading: 1000·(0
 notes: Zero at 20 °C. Uses water_density, so it follows the same calibration range.
 
 [hydrometer_hfall]
-Hydrometer_reading: Hydrometer reading corrected for meniscus and dispersing agent (Rt), one value or a column
-slope: Slope of the hydrometer calibration, fall depth vs reading (cm per reading unit)
-intercept: Intercept of the hydrometer calibration (cm)
-volume_bulb: Volume of the hydrometer bulb (cm³)
-diameter_cylinder: Inside diameter of the sedimentation cylinder (cm)
+hydrometer_reading: Hydrometer reading corrected for meniscus and dispersing agent (Rt), one value or a column
+calibration_slope: Slope of the hydrometer calibration, fall depth vs reading (cm per reading unit)
+calibration_intercept: Intercept of the hydrometer calibration (cm)
+bulb_volume: Volume of the hydrometer bulb (cm³)
+cylinder_diameter: Inside diameter of the sedimentation cylinder (cm)
 returns: Effective fall depth Hr (cm) = slope·Rt + intercept - volume_bulb/(2·Ac), with Ac the cylinder cross-section.
 notes: The bulb-volume term corrects for the rise of the water surface when the hydrometer is inserted.
 
 [hydrometer_grainSize]
-T: Water temperature (°C), one value or a column
-Hr: Effective fall depth (cm), usually from hydrometer_hfall
-Gs: Specific gravity of the soil solids
-time: Elapsed time since the start of sedimentation (min)
+temperature: Water temperature (°C), one value or a column
+fall_depth: Effective fall depth (cm), usually from hydrometer_hfall
+specific_gravity: Specific gravity of the soil solids
+elapsed_time: Elapsed time since the start of sedimentation (min)
 returns: Equivalent particle diameter (mm) from Stokes' law: SQRT(30·η·Hr/((Gs - 1)·981·ρw·time)).
 notes: Viscosity η and water density ρw come from water_viscosity(T) and water_density(T). Stokes' law assumes spherical particles settling independently.
 
 [hydrometer_percentFiner]
-W: Oven-dry mass of the soil in suspension (g)
-Rt: Hydrometer reading corrected for meniscus and zero (152H hydrometer, g/L)
-Gs: Specific gravity of the soil solids
-T: Water temperature (°C), one value or a column
+dry_mass: Oven-dry mass of the soil in suspension (g)
+corrected_reading: Hydrometer reading corrected for meniscus and zero (152H hydrometer, g/L)
+specific_gravity: Specific gravity of the soil solids
+temperature: Water temperature (°C), one value or a column
 returns: Percent finer (%) = 100/W·(Rt + hydrometer_correction(T))·0.6226·Gs/(Gs - 1).
 notes: Valid for the ASTM 152H hydrometer, whose scale is calibrated for Gs = 2.65.
 
 [hydrometer_analysis]
-time: Elapsed times (min), a column
-Hydrometer_reading: Corrected hydrometer readings Rt, same size as time
+elapsed_times: Elapsed times (min), a column
+hydrometer_readings: Corrected hydrometer readings Rt, same size as time
 temperature: Water temperatures (°C), same size as time
-W: Oven-dry mass of soil in suspension (g)
-Gs: Specific gravity of the soil solids
-diameter_cylinder: Inside diameter of the sedimentation cylinder (cm)
-volume_bulb: Volume of the hydrometer bulb (cm³)
-slope: Slope of the fall-depth calibration (cm per reading unit)
-intercept: Intercept of the fall-depth calibration (cm)
+dry_mass: Oven-dry mass of soil in suspension (g)
+specific_gravity: Specific gravity of the soil solids
+cylinder_diameter: Inside diameter of the sedimentation cylinder (cm)
+bulb_volume: Volume of the hydrometer bulb (cm³)
+calibration_slope: Slope of the fall-depth calibration (cm per reading unit)
+calibration_intercept: Intercept of the fall-depth calibration (cm)
 returns: Three columns per reading: fall depth (cm), equivalent diameter (mm) and percent finer (%).
 notes: Combines hydrometer_hfall, hydrometer_grainSize and hydrometer_percentFiner in one call.
 
@@ -1661,8 +1661,8 @@ returns: Flow q/k through the section.
 
 [seepage_unconfined_flownet]
 block: Block of pressure heads: x in row 1, y in column 1
-h_levels: Total heads of the equipotential lines
-psi_levels: Values of q/k of the flow lines
+head_levels: Total heads of the equipotential lines
+stream_levels: Values of q/k of the flow lines
 transition_width: Width of the transition (m)
 residual_ratio: Residual ratio of permeability (optional)
 permeability: Permeabilities of the columns (optional)
@@ -1986,14 +1986,14 @@ returns: Average, or #DIV/0! if no depth lies between the limits.
 
 [map_rows]
 list: Items (a column or a row)
-fn: LAMBDA of one argument, e.g. LAMBDA(p, bearing_factors(p, "Meyerhof"))
+function: LAMBDA of one argument, e.g. LAMBDA(p, bearing_factors(p, "Meyerhof"))
 returns: One row per item, each the result of fn laid out as a row.
 
 [rectangle_points]
 length: Length along x
 width: Width along y
-x0: Optional x of the first corner; default 0
-y0: Optional y of the first corner; default 0
+x_origin: Optional x of the first corner; default 0
+y_origin: Optional y of the first corner; default 0
 returns: Header {x, y} and 5 points.
 
 [unit_weight_water]
