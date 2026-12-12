@@ -1814,12 +1814,6 @@ y: y coordinate (first, unlike ATAN2)
 x: x coordinate
 returns: Angle in degrees, between -180 and 180.
 
-[soil_total_stress_profile]
-depths: Column of depths, increasing (a depth may repeat)
-unit_weight: Column of unit weights, one per depth
-surcharge: Optional surcharge at the first depth; default 0
-returns: Column of total vertical stresses.
-
 [sheetpile_anchored_design]
 returns: Column {toe depth; anchor force per unit length; design length}.
 notes: Newton iterations from a toe depth of 1.6 H.
@@ -1832,9 +1826,6 @@ cohesion: Cohesion
 passive_safety_factor: Factor FSp dividing the passive stresses
 toe_depth: Depth of the toe
 returns: Three rows {depth, net pressure}.
-
-[sheetpile_cantilever_design]
-returns: Column {rotation depth; toe depth; design length}, #N/A if no valid solution.
 
 [sheetpile_cantilever_pressure]
 excavation_depth: Excavation depth H
@@ -2039,7 +2030,7 @@ residual: LAMBDA(x1, x2) that returns the column {f1; f2} of the two equations t
 start: Starting values {x1; x2}
 iterations: Number of Newton iterations
 returns: Column {x1; x2} after the iterations.
-notes: Derivatives by forward differences with step 1e-6 x2. Used by sheetpile_cantilever_design (40 iterations) and sheetpile_cantilever_profile_design (25 iterations) for the rotation and toe depths.
+notes: Derivatives by forward differences with step 1e-6 x2.
 
 [gravity]
 units: Optional: omitted or "m" gives m/s²; "cm" gives cm/s²; "ft" gives ft/s²
@@ -2089,23 +2080,6 @@ trapezoidal_pressure: Optional; TRUE uses the trapezoidal maximum pressure qmax 
 allowable_pressure: Optional allowable bearing pressure; replaces the Vesic ultimate bearing capacity as the resistance
 returns: Labelled table, one row per concern (sliding, overturning, bearing) with the driving and resisting values, the factor of safety and the conclusion "OK" or "NOT OK". The overturning row also checks e ≤ B/6.
 notes: Eccentricity e = B/2 − (MR − MO)/V. The bearing resistance is bearing_capacity("vesic", φ, c, γ·Df, γ, B, 0, 0, e).
-
-[bearing_capacity_from]
-values: The input block laid out by bearing_capacity_input: one column of 10 values (method, φ, c, q, γ, B, [L], [D], [eB], [eL]); several columns = several cases
-returns: The ultimate bearing pressure for each column of the block (a row of values for several cases).
-notes: Same result as bearing_capacity with the 10 arguments in the order of the block.
-
-[bearing_capacity_inclined_from]
-values: The input block laid out by bearing_capacity_inclined_input: one column of 14 values (the 10 rows of bearing_capacity_input, then H, V, ω, ca); several columns = several cases
-returns: The result of bearing_capacity_inclined for each column of the block.
-
-[bearing_capacity_inclined_input]
-system: Optional unit system for the labels: "SI" (default: kPa, kN/m3, m, kN) or "US" (psf, pcf, ft, lb)
-returns: A column of 14 labels for the input block of bearing_capacity_inclined_from: the 10 labels of bearing_capacity_input, then horizontal load H, vertical load V, load azimuth ω and base adhesion ca.
-
-[bearing_capacity_input]
-system: Optional unit system for the labels: "SI" (default: kPa, kN/m3, m) or "US" (psf, pcf, ft)
-returns: A column of 10 labels, one per argument of bearing_capacity, for the input block read by bearing_capacity_from. Optional rows are shown in brackets with their default.
 
 [bearing_capacity_terms]
 author: Method name: terzaghi, prandtl, meyerhof, hansen, vesic, ec7 or ec7_2025
@@ -2419,10 +2393,6 @@ notes: Helper of shear_moment_profile.
 system: Optional unit system for the labels: "SI" (default) or "US"
 returns: The 9 labels of the input block of sheetpile_anchored_design: excavation depth H, anchor depth, water table on the retained and excavated sides, tension cracks, surcharge q, units, FSp on passive resistance, and steady seepage.
 
-[sheetpile_cantilever_design_input]
-system: Optional unit system for the labels: "SI" (default) or "US"
-returns: The 7 labels of the input block of sheetpile_cantilever_design: excavation depth H, water table on the retained and excavated sides, tension cracks, surcharge q, units and FSp on passive resistance.
-
 [sheetpile_net_pressure]
 retained: The stress_profile table (with header) of the retained side, depths from the top of the wall
 excavated: The stress_profile table (with header) of the excavated side, depths from the excavation level or from the top of the wall
@@ -2450,19 +2420,13 @@ output: Optional: "labels" (default), "keys", "units", "descriptions", "defaults
 returns: Row of the labels of the soil block (Top depth, Soil, γ, γsat, φ, c, K0, Ka, Kp, α, β, with their units), or the part of its table asked for. "fields" returns the table with keys across, for field_value.
 
 [soil_vertical_stress]
-depths: Depth(s) below the ground surface
-layers: The soil block (soil_layers_input order)
+depths: Column of depths below the ground surface
+soil_layers: The soil block (soil_layers_input order)
 water_table: Optional depth of the water table; blank or omitted = no water
 surcharge: Optional uniform surcharge on the ground q; default 0
 water_unit_weight: Optional unit weight of water γw; default 9.81 (kN/m³)
-returns: For each depth, the row {σv, u, σ′v}: total vertical stress, hydrostatic pore pressure and effective vertical stress, under level ground.
-
-[soil_vertical_total_stress]
-depths: Depth(s) below the ground surface
-soil_layers: The soil block (soil_layers_input order)
-water_table: Optional depth of the water table; blank or omitted = no water
-surcharge: Optional uniform surcharge q; default 0
-returns: Total vertical stress σv = q + Σ γ × (thickness above the water table) + Σ γsat × (thickness below), at each depth.
+returns: For each depth, the row {σv, u, σ′v} under level ground: σv = q + Σ γ × (thickness above the water table) + Σ γsat × (thickness below), u hydrostatic, σ′v = σv − u.
+notes: The one level-ground vertical stress function; stress_profile builds on it and adds the lateral stresses.
 
 [SPT_correlation_friction]
 blow_counts: SPT blow count N (a single value or a column)
@@ -2501,7 +2465,7 @@ depths: Depth(s) below the ground surface
 soil_layers: The soil block (soil_layers_input order)
 water_table: Optional depth of the water table; blank or omitted = no water
 water_unit_weight: Optional unit weight of water γw; default 9.81 (62.4 in US units)
-returns: Effective vertical stress σ′v at each depth.
+returns: Effective vertical stress σ′v at each depth: column 3 of soil_vertical_stress.
 
 [wall_plot]
 geometry: The geometry block (wall_plot_geometry_input order)

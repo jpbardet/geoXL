@@ -14,7 +14,7 @@ The textbook explains the teaching workbooks.
 
 The updater reads `docs/library/current.json` and verifies the version and
 SHA256 of its published library snapshot. It does not fetch the development
-Gist. Current published version: 0.53 (2026-12-06); earlier snapshots are kept under `docs/library/releases/`, and a frozen copy of each release page under `docs/releases/`. Native Excel
+Gist. Current published version: 0.54 (2026-12-06); earlier snapshots are kept under `docs/library/releases/`, and a frozen copy of each release page under `docs/releases/`. Native Excel
 numerical and iterative-tool release validation remains pending.
 
 Development tools, candidate testing and future release approval are maintained
@@ -36,6 +36,8 @@ Version 0.23 removes `bearing_inclinationFactors`; `bearing_capacity_inclined(..
 Version 0.24 adds nine mse_ functions for mechanically stabilized earth walls: earth pressure coefficient Kr (Rankine, AASHTO/FHWA simplified, coherent gravity), active zone (Rankine or bilinear), pullout factor F*, internal and external stability tables for ASD or LRFD, chart data, and a result reader. No existing function changed.
 
 Version 0.25 adds 13 soil-laboratory functions and the separate laboratory page geolabXL 0.1. No existing function changed.
+
+Version 0.54 removes bearing_capacity_from, bearing_capacity_inclined_from, bearing_capacity_input and bearing_capacity_inclined_input, used only in two examples of Bearing_2024 (Example A and Example B now call bearing_capacity and bearing_capacity_inclined directly, with the same results). soil_vertical_stress becomes the one level-ground function {σv, u, σv′} from the soil block; soil_vertical_total_stress and soil_total_stress_profile are removed, and vertical_effective_stress reads column 3 of soil_vertical_stress (Retaining_walls2026b Ex2 detail uses one soil_vertical_stress call for σv, u and σv′; same results). sheetpile_cantilever_design and sheetpile_cantilever_design_input are removed: no workbook calls them any more.
 
 Version 0.53 gives every input block one method: each `_input` function holds its table (key, description, SI unit, US unit, default) and returns the labels for the sheet, or the keys, units, descriptions, defaults or the whole table; `field_value(block, fields, key)` reads any block by key. The soil block keys live in `soil_layers_input` (`soil_fields` removed; `soil_field` is a shortcut to `field_value`). The MSE tables move into their `_input` functions. `sheetpile_pressure_profile` uses `stress_profile` and the standard soil block. 67 user functions get explicit argument names (the short notation is kept inside the formulas). Same results in every course workbook. geolabXL 0.26 is rebuilt from it.
 
